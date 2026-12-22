@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Store — TEHCS</title>
+  <meta name="description" content="Shop cereals, rice, canned foods, drinks and kitchen essentials from Twitchempire Store in Ghana and the UK.">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#101D3F">
+  <meta name="apple-mobile-web-app-title" content="TEHCS">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/tailwind.css">
+</head>
+<body>
+
+<div id="nav-mount"></div>
+
+<div class="page-hero">
+  <p class="page-hero-bc"><a href="index.html">Home</a> / Store</p>
+  <h1>Our <span>Store</span></h1>
+  <p>Cereals, rice, canned foods, drinks and kitchen essentials. Choose a product to add it to your cart, then send us your order on WhatsApp.</p>
+  <a href="https://twitchempirestore.vercel.app/" target="_blank" rel="noopener" class="btn btn-gold relative mt-8">Open Full Store</a>
+</div>
+
+<main class="bg-off py-14 sm:py-20">
+  <div class="container">
+
+    <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+      <div id="store-cats" class="flex flex-wrap gap-2" role="group" aria-label="Filter by category"></div>
+      <input id="store-search" type="search" autocomplete="off" aria-label="Search products" placeholder="Search products"
+        class="h-12 w-full shrink-0 rounded-full border border-solid border-navy/40 bg-white px-5 text-base text-navy focus:outline-2 focus:outline-gold lg:w-72">
+    </div>
+
+    <p id="store-status" class="mt-6 text-sm text-body" role="status">Loading products…</p>
+    <div id="store-grid" class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4"></div>
+
+    <noscript><p class="mt-4">Turn on JavaScript to see products here, or <a href="https://twitchempirestore.vercel.app/">open the store</a>.</p></noscript>
+  </div>
+</main>
+
+<div id="footer-mount"></div>
+<script src="js/partials.js"></script>
+<script src="js/main.js"></script>
+<script src="js/store.js"></script>
+</body>
+</html>

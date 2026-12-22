@@ -55,6 +55,7 @@
         [
           ['index.html',   'Home'],
           ['services.html','Services'],
+          ['store.html',   'Store'],
           ['about.html',   'About Us'],
           ['process.html', 'Our Process'],
           ['contact.html', 'Contact Us']
@@ -62,7 +63,7 @@
           var a = document.createElement('a');
           a.href = pair[0]; a.textContent = pair[1];
           a.style.animationDelay = (i * 45) + 'ms';
-          if (i === 4) a.className = 'm-cta';
+          if (pair[0] === 'contact.html') a.className = 'm-cta';
           if (slug(pair[0]) === here) a.classList.add('active');
           a.addEventListener('click', closeMenu);
           mobileNav.appendChild(a);

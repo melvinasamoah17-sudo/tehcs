@@ -319,6 +319,7 @@ footer { background:var(--navy-dk); color:#fff; }
 ============================================= */
 @media(max-width:1024px){
   .footer-top { grid-template-columns:1fr 1fr; }
+  .nav-links a { padding:8px 9px; }  /* keeps the logo on one line with five links */
 }
 @media(max-width:900px){
   #nav { padding:0 20px; grid-template-columns: 1fr auto; }

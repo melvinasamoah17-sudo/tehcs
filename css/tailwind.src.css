@@ -1,0 +1,39 @@
+/* =============================================
+   TAILWIND SOURCE. Edit this file, not css/tailwind.css.
+
+   css/tailwind.css is generated and only contains classes found in the
+   files listed below, so rebuild after using a new Tailwind class.
+   No Node needed: download the standalone CLI for your system from
+   https://github.com/tailwindlabs/tailwindcss/releases
+   then run this from the site folder:
+
+     tailwindcss -i css/tailwind.src.css -o css/tailwind.css --minify
+
+   - Preflight (Tailwind's global reset) is left out on purpose:
+     it would restyle the existing pages.
+   - Utilities are not in a cascade layer, because the reset in styles.css
+     is not either and would otherwise beat classes like p-4.
+   - Load tailwind.css after styles.css.
+============================================= */
+@layer theme;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" source(none);
+
+@source "../*.html";
+@source "../js/*.js";
+/* these names already belong to the site's own CSS */
+@source not inline("container");
+
+/* Brand colours come from styles.css: bg-navy, text-gold, border-line ... */
+@theme inline {
+  --color-navy: var(--navy);
+  --color-navy-dk: var(--navy-dk);
+  --color-gold: var(--gold);
+  --color-gold-dk: var(--gold-dk);
+  --color-red: var(--red);
+  --color-off: var(--off);
+  --color-light: var(--light);
+  --color-body: var(--tmid);
+  --color-line: var(--border);
+  --font-display: 'Barlow Condensed', sans-serif;
+}

@@ -17,6 +17,7 @@
     <ul class="nav-links">
       <li><a href="index.html">Home</a></li>
       <li><a href="services.html">Services</a></li>
+      <li><a href="store.html">Store</a></li>
       <li><a href="about.html">About Us</a></li>
       <li><a href="process.html">Our Process</a></li>
     </ul>
@@ -53,6 +54,7 @@
         <ul>
           <li><a href="index.html">Home</a></li>
           <li><a href="services.html">Services</a></li>
+          <li><a href="store.html">Store</a></li>
           <li><a href="about.html">About Us</a></li>
           <li><a href="process.html">Our Process</a></li>
           <li><a href="contact.html">Contact Us</a></li>
