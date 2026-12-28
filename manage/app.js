@@ -21,6 +21,7 @@ const FEEDS = {
   bookings: { order: 'createdAt' },
   clients: {},
   staff: {},
+  categories: { order: 'createdAt' }, // services the admin added
   chats: { order: 'createdAt', max: 200 },
   quote_requests: { order: 'createdAt', max: 300 },
   enquiries: { order: 'createdAt', max: 300 },
@@ -276,7 +277,7 @@ function bookingPanel(b) {
 
 function bookingForm(b) {
   const day = parseDay(b?.date);
-  const services = [...new Set(rows('bookings').map((x) => x.service).filter(Boolean))].sort();
+  const services = [...new Set([...rows('categories').map((x) => x.name), ...rows('bookings').map((x) => x.service)].filter(Boolean))].sort();
   const customers = [...rows('clients')].sort((x, y) => (x.name ?? '').localeCompare(y.name ?? ''));
   dialog(b ? 'Edit booking' : 'New booking', (close) => {
     const el = form([
@@ -575,6 +576,40 @@ function staffForm(x) {
     })]);
 }
 
+// ── Services ──
+function services() {
+  let q = '', cat = '';
+  page('Services', 'Services you add here show in the customer app, next to the built-in ones', [
+    searchBox('Search added services', (v) => { q = v; redraw(); }),
+    pick('Category', [['', 'All categories'], ...CATEGORIES.map((c) => [c, c])], (v) => { cat = v; redraw(); }),
+  ], () => ready('categories') ?? (() => {
+    const list = rows('categories').filter((x) => (!cat || x.division === cat) && has(q, x.name, x.desc));
+    if (!list.length) return empty(q || cat ? 'No added services match.' : 'No added services yet. The built-in services are always in the app.');
+    return h('div', { class: 'cards' }, list.map((x) => h('section', { class: 'card person' },
+      h('header', {}, h('span', { class: 'avatar', 'aria-hidden': 'true' }, x.icon || '📋'), h('div', {}, h('h2', {}, x.name), h('small', {}, [x.division, x.duration].filter(Boolean).join(' · ')))),
+      x.desc && h('p', { class: 'text' }, x.desc),
+      h('div', { class: 'actions start' }, button('Edit', () => serviceForm(x)), button('Remove', async () => {
+        if (await confirmBox('Remove this service?', `Customers will no longer see “${x.name}” in the app. Bookings already made are kept.`, 'Remove')) act(() => api.write(['delete', `categories/${x.id}`]), 'Service removed');
+      }, { kind: 'danger' })))));
+  })(), button('Add service', () => serviceForm(), { kind: 'primary', ic: 'plus' }));
+}
+function serviceForm(x) {
+  dialog(x ? 'Edit service' : 'Add service', (close) => form([
+    { name: 'name', label: 'Service name', value: x?.name, required: true, maxlength: 60 },
+    { name: 'division', label: 'Category', options: CATEGORIES, value: x?.division || CATEGORIES[0], required: true, hint: 'Staff in this category are offered the bookings.' },
+    { name: 'icon', label: 'Emoji', value: x?.icon, placeholder: '📋', maxlength: 12, hint: 'One picture, such as 🧺. On Windows press the Windows key and full stop.' },
+    { name: 'duration', label: 'How long it takes', value: x?.duration, placeholder: 'For example 2–4 hrs', maxlength: 30 },
+    { name: 'desc', label: 'Description', type: 'textarea', value: x?.desc, wide: true, maxlength: 300 },
+  ], x ? 'Save changes' : 'Add service', async (v) => {
+    if (/[a-z]/i.test(v.icon)) throw friendly('The emoji box is for one picture, not words.');
+    if (rows('categories').some((y) => y.id !== x?.id && y.division === v.division && (y.name ?? '').toLowerCase() === v.name.toLowerCase())) throw friendly('You already added a service with this name in this category.');
+    v.icon ||= '📋';
+    if (x) await api.write(['update', `categories/${x.id}`, v]); else await api.add('categories', { ...v, createdAt: api.now() });
+    toast(x ? 'Service saved' : 'Service added. Customers can see it now.', 'good');
+    close();
+  }));
+}
+
 // ── Store ──
 let products = null, storeError = '';
 async function loadStore() {
@@ -681,6 +716,7 @@ const PAGES = [
   ['quotes', 'Quotes', 'quotes', quotes, () => rows('quote_requests').filter((q) => q.status === 'pending').length],
   ['customers', 'Customers', 'customers', customers],
   ['staff', 'Staff', 'staff', staff],
+  ['services', 'Services', 'services', services],
   ['store', 'Store', 'store', storePage],
   ['announcements', 'Announcements', 'announcements', announcements],
   ['reviews', 'Reviews', 'reviews', reviewsPage],
