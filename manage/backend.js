@@ -7,8 +7,11 @@ import {
 } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js';
 import {
   getFirestore, collection, doc, query, where, orderBy, limit, onSnapshot,
-  addDoc, writeBatch, serverTimestamp, deleteField, Timestamp,
+  addDoc, writeBatch, runTransaction, serverTimestamp, deleteField, Timestamp,
 } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js';
+import {
+  getStorage, ref, uploadBytes, getDownloadURL, deleteObject,
+} from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-storage.js';
 
 const fb = initializeApp({
   apiKey: 'AIzaSyBg_fCZkhkzNr41f6xespzlRucs6wVk9ck',
@@ -20,11 +23,17 @@ const fb = initializeApp({
 });
 const auth = getAuth(fb);
 const db = getFirestore(fb);
+const files = getStorage(fb);
+
+/** Turns database times into dates, also inside lists. */
+const dates = (v) => (v instanceof Timestamp ? v.toDate()
+  : Array.isArray(v) ? v.map(dates)
+    : v?.constructor === Object ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dates(x)])) : v);
 
 function plain(snap) {
   const out = { id: snap.id };
   for (const [k, v] of Object.entries(snap.data({ serverTimestamps: 'estimate' }))) {
-    out[k] = v instanceof Timestamp ? v.toDate() : v;
+    out[k] = dates(v);
   }
   return out;
 }
@@ -66,4 +75,24 @@ export const backend = {
     }
     await batch.commit();
   },
+
+  /** Reads `paths` fresh, then saves the ['update', path, data] changes that
+   *  `make(records)` returns, as one step. Missing records arrive as null. */
+  transact: (paths, make) => runTransaction(db, async (tx) => {
+    const found = [];
+    for (const p of paths) {
+      const snap = await tx.get(doc(db, p));
+      found.push(snap.exists() ? plain(snap) : null);
+    }
+    for (const [, path, data] of make(found)) tx.update(doc(db, path), data);
+  }),
+
+  /** Saves a photo and returns its web address. */
+  async upload(folder, blob) {
+    const at = ref(files, `${folder}/${auth.currentUser.uid}/${crypto.randomUUID()}.jpg`);
+    await uploadBytes(at, blob, { contentType: 'image/jpeg' });
+    return getDownloadURL(at);
+  },
+  /** A failure only leaves an unused file behind. */
+  removeFile: (url) => { try { deleteObject(ref(files, url)).catch(() => {}); } catch { /* not one of ours */ } },
 };

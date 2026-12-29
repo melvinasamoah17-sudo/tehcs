@@ -22,8 +22,7 @@ window.TEHCS_CATALOG = [
           ['Domestic Cleaning', '🧹', '2–4 hrs', 'Regular cleaning of houses, flats and apartments.'],
           ['Deep Cleaning', '✨', '4–8 hrs', 'Intensive cleaning of kitchens, bathrooms, bedrooms and living areas.'],
           ['End-of-Tenancy Cleaning', '🔑', '4–10 hrs', 'Detailed cleaning before a property is handed back to a landlord or letting agent.'],
-          ['Move-In / Move-Out Cleaning', '📦', '3–6 hrs', 'Preparing a property for a new occupant or after someone moves out.'],
-          ['Laundry & Ironing', '👕', '2–4 hrs', 'Washing, drying, folding and ironing clothes, towels and bedding.']
+          ['Move-In / Move-Out Cleaning', '📦', '3–6 hrs', 'Preparing a property for a new occupant or after someone moves out.']
         ] },
       { name: 'Commercial & Hospitality', emoji: '🏢', color: '#16A085',
         desc: 'Offices, shops, hotels and shared spaces.',
@@ -39,6 +38,79 @@ window.TEHCS_CATALOG = [
           ['After-Builders Cleaning', '🔨', '4–8 hrs', 'Removing dust, dirt and construction residue after building or renovation work.'],
           ['Event Cleaning', '🎉', 'Flexible', 'Cleaning before, during or after events.'],
           ['Regular Contract Cleaning', '📋', 'Contract', 'Scheduled cleaning services for homes, offices, businesses and other premises.']
+        ] }
+    ]
+  },
+  {
+    key: 'laundry', label: 'Laundry', cls: 'cat-l',
+    sub: 'Washing · Ironing · Bedding · Collected and delivered',
+    intro: {
+      img: 'images/laundry-service.jpg', alt: 'TEHCS laundry service with pick up and delivery',
+      title: 'We collect. We clean.<br>We deliver.',
+      text: 'Twitch Empire Laundry takes the stress out of washing, drying and ironing. We collect your clothes from your door, clean them professionally and bring them back to you.'
+    },
+    groups: [
+      { name: 'Everyday Clothes', emoji: '👕', color: '#C2570C',
+        desc: 'Collected, washed, dried, ironed and brought back to you.',
+        services: [
+          ['Wash & Dry', '🧺', 'Flexible', 'Professional washing and drying of everyday clothes.'],
+          ['Wash, Dry & Iron', '👕', 'Flexible', 'Complete laundry care, ready to wear.'],
+          ['Ironing Services', '👔', 'Flexible', 'Professional ironing and garment finishing.']
+        ] },
+      { name: 'Bedding & Household', emoji: '🛏️', color: '#00838F',
+        desc: 'Duvets, sheets, blankets, curtains and household fabrics.',
+        services: [
+          ['Bedding & Duvet Cleaning', '🛏️', 'Flexible', 'Cleaning bedsheets, blankets, duvets and pillowcases.'],
+          ['Curtains & Household Laundry', '🪟', 'Flexible', 'Cleaning selected household fabrics.']
+        ] },
+      { name: 'Express & Business', emoji: '⚡', color: '#5B4FCF',
+        desc: 'Priority laundry, and regular laundry for businesses.',
+        services: [
+          ['Express Laundry', '⚡', 'Priority', 'Priority laundry processing at an additional charge.'],
+          ['Business Laundry', '🏨', 'Flexible', 'Laundry solutions for hotels, salons, guesthouses, offices and other businesses.']
+        ] }
+    ]
+  },
+  {
+    key: 'delivery', label: 'Delivery', cls: 'cat-d',
+    sub: 'Motorbike delivery · Car and taxi · Van hire and moving',
+    intro: {
+      img: 'images/delivery-service.jpg', alt: 'TEHCS motorbike rider with a delivery box',
+      title: 'We pick up. We deliver.<br>We move you.',
+      text: 'Groceries, food, a parcel, a taxi or a van for your move: tell us the pickup and the destination. We agree the price with you before we set off.'
+    },
+    groups: [
+      { name: 'Motorbike Pickup & Delivery', emoji: '🏍️', color: '#0369A1',
+        desc: 'Shopping, food, parcels and documents, collected and delivered.',
+        services: [
+          ['Grocery & Supermarket Pickup', '🛒', 'Flexible', 'We collect your grocery and supermarket shopping.'],
+          ['Food & Restaurant Pickup', '🍔', 'Flexible', 'We collect your food and restaurant orders.'],
+          ['Parcel Pickup & Delivery', '📦', 'Flexible', 'Parcels picked up and delivered to their destination.'],
+          ['Document Delivery', '📄', 'Flexible', 'Documents collected and delivered with care.'],
+          ['Pharmacy & Shop Collection', '💊', 'Flexible', 'Pharmacy and approved shopping collections.'],
+          ['Small Business Delivery', '🏪', 'Flexible', 'Deliveries to your customers for small businesses.'],
+          ['Personal Shopping & Errands', '🛍️', 'Flexible', 'A rider shops or runs an errand for you.']
+        ] },
+      { name: 'Car & Taxi', emoji: '🚕', color: '#1B2B5E',
+        desc: 'Comfortable rides, airport transfers and business journeys.',
+        services: [
+          ['Personal Transport', '🚗', 'Flexible', 'A comfortable car for your everyday journeys.'],
+          ['Home & Office Pickup', '🏠', 'Flexible', 'Picked up from your home or office.'],
+          ['Airport Transfer', '✈️', 'Flexible', 'To or from the airport, planned around your flight.'],
+          ['Business Transport', '💼', 'Flexible', 'Journeys for work, meetings and clients.'],
+          ['Scheduled Journey', '📅', 'Flexible', 'Book ahead for the date and time you need.'],
+          ['Point-to-Point Journey', '📍', 'Flexible', 'A direct journey from one address to another.']
+        ] },
+      { name: 'Van Hire & Moving', emoji: '🚚', color: '#0F766E',
+        desc: 'House and office moves, furniture and large items.',
+        services: [
+          ['House Moving', '🏡', 'Flexible', 'A van and driver to move your household belongings.'],
+          ['Apartment Relocation', '🏢', 'Flexible', 'Moving to or from a flat or apartment.'],
+          ['Office Relocation', '🗄️', 'Flexible', 'Moving desks, equipment and files to your new office.'],
+          ['Furniture Transport', '🛋️', 'Flexible', 'Sofas, beds, tables and other furniture.'],
+          ['Appliance Collection & Delivery', '🧊', 'Flexible', 'Fridges, cookers, washing machines and other appliances.'],
+          ['Large-Item Transport', '📐', 'Flexible', 'Items too big for a car or motorbike.'],
+          ['Business Goods Transport', '🚚', 'Flexible', 'Goods and stock moved for small businesses.']
         ] }
     ]
   },
@@ -98,11 +170,11 @@ window.TEHCS_CATALOG = [
   },
   {
     key: 'nonmedical', label: 'Non-Medical', cls: 'cat-n',
-    sub: 'Childcare · Errands · Delivery · Events · Moving',
+    sub: 'Childcare · Errands · Events · Moving',
     intro: {
       img: 'images/Nanny.jpg', alt: 'Nanny caring for a child',
       title: 'Everyday help that keeps<br>life running smoothly.',
-      text: 'Childcare, errands, deliveries, staffing for shops and events, house sitting and moving help — reliable people for the tasks that fill your week.'
+      text: 'Childcare, errands, staffing for shops and events, house sitting and moving help — reliable people for the tasks that fill your week.'
     },
     groups: [
       { name: 'Childcare & Family Support', emoji: '👶', color: '#E91E8C',
@@ -123,15 +195,6 @@ window.TEHCS_CATALOG = [
           ['Prescription Collection', '💊', 'Same day', 'Collecting prescriptions on your behalf where legally permitted.'],
           ['Parcel Collection & Drop-Off', '📦', 'Same day', 'Collecting or dropping off parcels and permitted items.']
         ] },
-      { name: 'Delivery & Transport', emoji: '🚗', color: '#0077B6',
-        desc: 'Local and business deliveries, driver assistance.',
-        services: [
-          ['Local Delivery', '🏘️', 'Same day', 'Delivering food, groceries, documents and packages locally.'],
-          ['Business Delivery', '🏪', 'Scheduled', 'Scheduled deliveries for shops and small businesses.'],
-          ['Collection & Delivery', '🔄', 'Flexible', 'Collecting items from one location and delivering to another.'],
-          ['Driver/Delivery Assistant', '🧑‍✈️', 'Flexible', 'Personnel to assist businesses with deliveries.'],
-          ['Personal Errand Driver', '🗺️', 'Flexible', 'Transportation for approved everyday errands.']
-        ] },
       { name: 'Retail & Business Staffing', emoji: '🏪', color: '#D4541A',
         desc: 'Shop assistants, receptionists, admin and personal assistants.',
         services: [
@@ -141,7 +204,8 @@ window.TEHCS_CATALOG = [
           ['Stock Assistants', '📦', 'Flexible', 'Receiving, organising and checking stock.'],
           ['Receptionists', '📞', 'Flexible', 'Greeting visitors, answering calls and handling admin duties.'],
           ['Administrative Assistants', '📁', 'Flexible', 'Filing, scheduling, data entry and general administration.'],
-          ['Personal Assistants', '🗂️', 'Flexible', 'Supporting individuals or businesses with organisational tasks.']
+          ['Personal Assistants', '🗂️', 'Flexible', 'Supporting individuals or businesses with organisational tasks.'],
+          ['Driver/Delivery Assistant', '🧑‍✈️', 'Flexible', 'Personnel to assist businesses with deliveries.']
         ] },
       { name: 'Hospitality & Events', emoji: '🍽️', color: '#2E7D32',
         desc: 'Waitstaff, event crew, catering assistants and ushers.',

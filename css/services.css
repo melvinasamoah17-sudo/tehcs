@@ -45,6 +45,8 @@
 }
 .pi-img { border-radius:var(--r-md); overflow:hidden; height:300px; }
 .pi-img img { width:100%; height:100%; object-fit:cover; }
+.cat-l .pi-img { height:auto; aspect-ratio:1024/606; }  /* a poster, so show all of it */
+.cat-d .pi-img { height:auto; aspect-ratio:3/2; } .cat-d .pi-img img { object-position:top; }  /* keeps the rider's head in */
 .pi-copy h2 { font-size:clamp(1.9rem,3.5vw,2.8rem); font-weight:900; color:var(--navy); margin-bottom:14px; }
 .pi-copy p  { font-size:.97rem; line-height:1.8; color:var(--tmid); font-weight:300; }
 

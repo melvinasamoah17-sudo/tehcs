@@ -55,7 +55,7 @@ const NUMBERS = ['price_ghs', 'price_gbp', 'was_ghs', 'was_gbp', 'stock'];
 const TEXTS = ['name', 'category', 'unit', 'description'];
 
 /** Smaller photos load faster for customers on mobile data. */
-async function shrink(file) {
+export async function shrink(file) {
   let bmp;
   try { bmp = await createImageBitmap(file); } catch { fail('That file is not a photo this browser can open. Use a JPG or PNG.'); }
   const scale = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));

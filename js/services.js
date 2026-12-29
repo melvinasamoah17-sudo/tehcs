@@ -137,7 +137,7 @@
   });
   search.addEventListener('input', function () { state.q = search.value; apply(); });
 
-  /* ── start: honour #cleaning / #homecare / #medical / #nonmedical / #construction ── */
+  /* ── start: honour #cleaning / #laundry / #delivery / #homecare / #medical / #nonmedical / #construction ── */
   function fromHash() {
     var h = (location.hash || '').replace('#', '');
     h = ALIAS[h] || h;

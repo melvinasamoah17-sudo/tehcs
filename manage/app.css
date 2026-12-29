@@ -139,3 +139,10 @@ dialog.side { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(4
   .chat { grid-template-columns: 1fr; } .chat .chat-thread, .chat.open .chat-list { display: none; } .chat.open .chat-thread { display: flex; } .chat-back { display: grid; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.with-button { display: flex; gap: 8px; } .with-button input { flex: 1; min-width: 0; }
+
+/* Fashion */
+.thumb { width: 48px; height: 56px; object-fit: cover; border-radius: 8px; flex: none; }
+.variants { display: grid; gap: 8px; } .variant { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; } .to-order .qty { display: none; } .to-order .variant { grid-template-columns: 1fr 1fr auto; }
+.kept { display: grid; justify-items: center; } .kept img { border-radius: 8px; object-fit: cover; }
+@media (max-width: 480px) { .variant, .to-order .variant { grid-template-columns: 1fr 1fr; } }

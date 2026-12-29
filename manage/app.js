@@ -3,11 +3,12 @@ import {
   two, dayText, parseDay, isoDay, when, clock, startOfDay, addDays, lineChart, donut, bars,
 } from './ui.js';
 import { store } from './store.js';
+import { fashionPage } from './fashion.js';
 
 const ADMIN = 'twitchempireinfo@gmail.com'; // also enforced by the database rules
 const IDLE_MINUTES = 30;
-const CATEGORIES = ['Cleaning', 'Home Care', 'Medical', 'Non-Medical', 'Construction'];
-const ROLES = ['Carer', 'Cleaner', 'Cook / Chef', 'Driver', 'Nurse', 'Plumber', 'Electrician', 'Builder', 'Other'];
+const CATEGORIES = ['Cleaning', 'Laundry', 'Delivery', 'Home Care', 'Medical', 'Non-Medical', 'Construction'];
+const ROLES = ['Carer', 'Cleaner', 'Cook / Chef', 'Driver', 'Rider', 'Nurse', 'Plumber', 'Electrician', 'Builder', 'Other'];
 const STATUS = {
   pending: ['Pending', 's2'], active: ['Active', 's1'], complete: ['Complete', 's3'], cancelled: ['Cancelled', 's0'],
 };
@@ -26,6 +27,8 @@ const FEEDS = {
   quote_requests: { order: 'createdAt', max: 300 },
   enquiries: { order: 'createdAt', max: 300 },
   notifications: { order: 'createdAt', max: 50 },
+  fashion_orders: { order: 'createdAt', max: 300 },
+  fashion_vendors: {},
 };
 let S = {};
 let redraw = () => {};
@@ -35,6 +38,8 @@ const NEWS = {
   bookings: (r) => r.createdBy !== 'admin' && `New booking: ${r.service || 'service'} for ${r.clientName || 'a customer'}`,
   chats: (r) => r.from === 'client' && `New message from ${r.name || 'a customer'}`,
   quote_requests: (r) => `New quote request from ${r.clientName || 'a customer'}`,
+  fashion_orders: (r) => `New fashion order from ${r.customerName || 'a customer'}`,
+  fashion_vendors: (r) => r.status === 'pending' && `${r.shopName} asks to sell in the fashion shop`,
   enquiries: (r) => `New website enquiry from ${r.from_name || 'someone'}`,
   notifications: (r) => r.title && `${r.title}: ${r.body ?? ''}`,
 };
@@ -217,7 +222,7 @@ function bookings(startStatus = '') {
 
 function exportCsv(list) {
   if (!list.length) { toast('There are no bookings to download.'); return; }
-  const cols = [['Booking ID', 'id'], ['Service', 'service'], ['Category', 'category'], ['Customer', 'clientName'], ['Email', 'clientEmail'], ['Phone', 'phone'], ['Date', 'date'], ['Time', 'time'], ['Address', 'address'], ['Notes', 'notes'], ['Status', 'status'], ['Staff', 'assignedStaffName'], ['Booked on', 'createdAt']];
+  const cols = [['Booking ID', 'id'], ['Service', 'service'], ['Category', 'category'], ['Customer', 'clientName'], ['Email', 'clientEmail'], ['Phone', 'phone'], ['Date', 'date'], ['Time', 'time'], ['Address', 'address'], ['Notes', 'notes'], ['Agreed price', 'agreedPrice'], ['Status', 'status'], ['Staff', 'assignedStaffName'], ['Booked on', 'createdAt']];
   const cell = (v) => {
     let t = v instanceof Date ? `${dayText(v)} ${clock(v)}` : String(v ?? '');
     // Stops Excel running typed text such as "=..." as a formula.
@@ -257,10 +262,19 @@ function bookingPanel(b) {
       if (data && await act(() => api.write(['update', `bookings/${b.id}`, data]), `Assigned to ${data.assignedStaffName}`)) close();
     } }, staffOptions(b).map(([v, t, off]) => h('option', { value: v, disabled: off, selected: v === (b.assignedStaffId ?? '') }, t)));
     const customer = b.uid && rows('clients').find((c) => c.id === b.uid);
+    const price = h('input', { id: 'price', value: b.agreedPrice ?? '', maxlength: 30, placeholder: 'For example GH₵ 80 or £25', autocomplete: 'off' });
+    const savePrice = async (e) => {
+      e.preventDefault();
+      const agreedPrice = price.value.trim();
+      if (await act(() => api.write(['update', `bookings/${b.id}`, { agreedPrice }]), agreedPrice ? 'Price saved' : 'Price removed')) close();
+    };
     return [statusBadge(b.status), facts([
       ['Customer', b.clientName], ['Phone', b.phone], ['Email', b.clientEmail], ['Date', [b.date, b.time].filter(Boolean).join(', ')],
-      ['Address', b.address], ['Notes', b.notes], ['Category', b.category], ['Staff notes', b.completionNotes], ['Booked', when(b.createdAt)]]),
+      ['Address', b.address], ['Agreed price', b.agreedPrice || 'Not agreed yet'], ['Notes', b.notes], ['Category', b.category], ['Staff notes', b.completionNotes], ['Booked', when(b.createdAt)]]),
     contact(b.clientEmail, b.phone, `Your TEHCS booking: ${b.service ?? ''}`),
+    h('form', { class: 'field', onsubmit: savePrice }, h('label', { for: 'price' }, 'Agreed price'),
+      h('div', { class: 'with-button' }, price, h('button', { type: 'submit', class: 'btn' }, 'Save price')),
+      h('small', {}, 'Agree it with the customer first. They see it in their bookings, and so does the staff member.')),
     h('div', { class: 'field' }, h('label', { for: 'assign' }, 'Staff member'), assign, h('small', {}, 'Choosing someone makes the booking active and shows it in their jobs.')),
     h('div', { class: 'field' }, h('span', { class: 'label' }, 'Change status'), h('div', { class: 'actions start' },
       Object.entries(STATUS).filter(([k]) => k !== (b.status || 'pending')).map(([k, [t]]) => button(t, () => setStatus(k, close))))),
@@ -290,7 +304,8 @@ function bookingForm(b) {
       { name: 'date', label: 'Date', type: 'date', value: day ? isoDay(day) : '', required: true },
       { name: 'time', label: 'Time', value: b?.time, placeholder: 'For example 10:30 AM', maxlength: 30 },
       !b && { name: 'staff', label: 'Staff member', options: staffOptions(), hint: 'Leave unassigned to offer it to staff in this category.' },
-      { name: 'address', label: 'Address', value: b?.address, required: true, wide: true, maxlength: 300 },
+      { name: 'address', label: 'Address', value: b?.address, required: true, wide: true, maxlength: 600, hint: 'For a delivery or journey, give both the pickup and the destination.' },
+      { name: 'agreedPrice', label: 'Agreed price', value: b?.agreedPrice, placeholder: 'For example GH₵ 80 or £25', maxlength: 30 },
       { name: 'notes', label: 'Notes', type: 'textarea', value: b?.notes, wide: true, maxlength: 2000 },
     ].filter(Boolean), b ? 'Save changes' : 'Add booking', async ({ uid, staff, ...v }) => {
       const [y, m, d] = v.date.split('-');
@@ -717,6 +732,8 @@ const PAGES = [
   ['customers', 'Customers', 'customers', customers],
   ['staff', 'Staff', 'staff', staff],
   ['services', 'Services', 'services', services],
+  ['fashion', 'Fashion', 'fashion', (tab) => fashionPage(tab, { api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, openChat, redraw: () => redraw() }),
+    () => rows('fashion_orders').filter((o) => o.status === 'placed').length + rows('fashion_vendors').filter((v) => v.status === 'pending').length],
   ['store', 'Store', 'store', storePage],
   ['announcements', 'Announcements', 'announcements', announcements],
   ['reviews', 'Reviews', 'reviews', reviewsPage],

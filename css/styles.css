@@ -399,6 +399,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold); outline-
    Darkened enough that white text passes contrast.
 ============================================= */
 .cat-cl { --c1:#2471A3; --c2:#1A4F78; --cglow:rgba(36,113,163,.28); }  /* Cleaning */
+.cat-l  { --c1:#B9520A; --c2:#7A3508; --cglow:rgba(185,82,10,.28); }   /* Laundry */
+.cat-d  { --c1:#0369A1; --c2:#0B3B5C; --cglow:rgba(3,105,161,.28); }   /* Delivery */
 .cat-h  { --c1:#B8283F; --c2:#7A1A35; --cglow:rgba(184,40,63,.28); }   /* Home Care */
 .cat-m  { --c1:#0E6E86; --c2:#0A4A5E; --cglow:rgba(14,110,134,.28); }  /* Medical */
 .cat-n  { --c1:#5B3A9E; --c2:#3E2873; --cglow:rgba(91,58,158,.28); }   /* Non-Medical */
