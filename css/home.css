@@ -275,3 +275,8 @@
   .why-grid { grid-template-columns:1fr; }
   .split-img-main { height:280px; }
 }
+
+/* Fashion & Style */
+.fashion-teaser { padding: 96px 0; color: #fff; background: linear-gradient(90deg, rgba(22,16,13,.94), rgba(22,16,13,.45)), url(../images/fashion.jpg) center / cover; }
+.fashion-teaser h2 { font-size: clamp(2.2rem, 5vw, 3.2rem); font-weight: 900; }
+.fashion-teaser p { margin: 14px 0 26px; max-width: 46ch; font-size: 1.1rem; line-height: 1.6; }

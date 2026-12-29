@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fashion &amp; Style — TEHCS</title>
+  <meta name="description" content="Clothes, shoes, bags, wigs and custom wear from TEHCS Fashion &amp; Style. Order on WhatsApp in Ghana and the UK.">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#101D3F">
+  <meta name="apple-mobile-web-app-title" content="TEHCS">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600&amp;family=Sacramento&amp;display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/fashion.css">
+</head>
+<body class="fs">
+
+<div id="nav-mount"></div>
+
+<header class="fs-bar">
+  <div class="fs-wrap fs-bar-row">
+    <a href="fashion.html" class="fs-brand">Fashion &amp; Style</a>
+    <form class="fs-search" role="search">
+      <input id="fs-search" type="search" autocomplete="off" aria-label="Search products" placeholder="Search dresses, shoes, wigs…">
+      <button aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+    </form>
+    <label class="fs-country"><span>Shop in</span>
+      <select id="fs-country"><option value="GHS">Ghana (GH₵)</option><option value="GBP">UK (£)</option></select>
+    </label>
+    <button type="button" id="fs-bag" class="fs-bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 12H4zM9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Cart</span> <b id="fs-count" hidden></b></button>
+  </div>
+  <nav class="fs-cats" aria-label="Fashion categories"><div class="fs-wrap" id="fs-cats"></div></nav>
+</header>
+
+<main>
+  <div id="fs-front">
+    <section class="fs-hero" aria-label="TEHCS Fashion &amp; Style">
+      <div class="fs-hero-pic" aria-hidden="true"></div>
+      <div class="fs-wrap fs-hero-in">
+        <h1><span class="fs-script" id="fs-h-script">Dress with</span> <span class="fs-h-title" id="fs-h-title">Confidence.</span></h1>
+        <p id="fs-h-text">Clothes for every day and every occasion.</p>
+        <ul class="fs-benefits">
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h12v11H2zM14 10h4l4 4v3h-8z"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg>Delivery<br>or collection</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17v12H3zM3 7l13-3v3M15 13h5"/></svg>Mobile money,<br>bank or cash</li>
+          <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.5-4A8 8 0 1 1 8 18.5z"/></svg>Order on<br>WhatsApp</li>
+        </ul>
+        <button type="button" class="fs-btn fs-gold" id="fs-h-btn">Shop everything</button>
+        <div class="fs-dots" id="fs-dots"></div>
+      </div>
+    </section>
+
+    <div class="fs-wrap fs-pair" id="fs-pair">
+      <section class="fs-paper">
+        <h2>Shop by style</h2>
+        <p class="fs-script">Find your perfect match</p>
+        <div class="fs-styles" id="fs-styles"></div>
+        <p class="fs-center"><button type="button" class="fs-btn fs-line" data-shop="">View everything</button></p>
+      </section>
+      <section class="fs-paper fs-featured" id="fs-featured" hidden></section>
+    </div>
+
+    <section class="fs-story">
+      <div class="fs-wrap fs-story-in">
+        <div>
+          <h2 class="fs-script">Style your way</h2>
+          <p>One shop. Every side of you.</p>
+          <a class="fs-btn fs-line fs-light" id="fs-sell" target="_blank" rel="noopener">Sell with us</a>
+        </div>
+        <div class="fs-cards">
+          <button type="button" data-shop="Women's Fashion"><img src="images/fashion_dresses.jpg" alt="" width="480" height="600" loading="lazy"><span class="fs-script">Sunday Best</span></button>
+          <button type="button" data-shop="Shoes and Accessories"><img src="images/fashion_bags.jpg" alt="" width="480" height="600" loading="lazy"><span class="fs-script">Finishing Touch</span></button>
+          <button type="button" data-shop="Tailoring and Custom Wear"><img src="images/fashion_tailored.jpg" alt="" width="480" height="600" loading="lazy"><span class="fs-script">Made for You</span></button>
+          <button type="button" data-shop=""><img src="images/fashion_mirror.jpg" alt="" width="480" height="600" loading="lazy"><span class="fs-script">Mirror Moment</span></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="fs-wrap fs-sec" id="fs-best" hidden>
+      <div class="fs-head"><h2>Best sellers</h2></div>
+      <div class="fs-grid" id="fs-best-grid"></div>
+    </section>
+
+    <section class="fs-wrap fs-sec">
+      <div class="fs-head"><h2>New arrivals</h2><button type="button" class="fs-link" data-shop="" id="fs-all" hidden>View all</button></div>
+      <p id="fs-status" role="status">Loading the shop…</p>
+      <div class="fs-grid" id="fs-new-grid"></div>
+    </section>
+
+    <section class="fs-wrap fs-sec" id="how-to-order">
+      <div class="fs-head"><h2>How to order</h2></div>
+      <ol class="fs-steps">
+        <li><h3>Pick your item</h3><p>Choose your size and colour, then add it to your cart.</p></li>
+        <li><h3>Send it on WhatsApp</h3><p>Fill in your details and we write the message. You just press Send.</p></li>
+        <li><h3>We agree and deliver</h3><p>We call or text you to agree the price, the payment and the delivery.</p></li>
+      </ol>
+    </section>
+
+    <section class="fs-wrap fs-sec fs-faq">
+      <div class="fs-head"><h2>Common questions</h2></div>
+      <details><summary>How do I pay?</summary><p>Nothing is charged on this website. We agree the final price with you by phone or in person, then send you how to pay TEHCS.</p></details>
+      <details><summary>How does delivery work?</summary><p>Choose delivery or collection when you order. We agree the delivery cost and time with you before we send anything.</p></details>
+      <details><summary>How do I choose my size?</summary><p>If you are not sure, open the item and ask us on WhatsApp. For custom wear, tell us your measurements when you order.</p></details>
+      <details><summary>Who sells the clothes?</summary><p>TEHCS, and sellers we have approved. The seller’s name is on every item, and you always pay TEHCS.</p></details>
+    </section>
+  </div>
+
+  <section class="fs-wrap fs-sec fs-results" id="fs-results" hidden>
+    <div class="fs-head"><h2 id="fs-r-title" tabindex="-1"></h2></div>
+    <p id="fs-r-status" role="status"></p>
+    <div class="fs-grid" id="fs-r-grid"></div>
+  </section>
+</main>
+
+<a class="fs-wa" id="fs-wa" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.5-4A8 8 0 1 1 8 18.5z"/></svg>WhatsApp</a>
+
+<dialog id="fs-dialog" class="fs-dialog" aria-label="Shop"></dialog>
+
+<div id="footer-mount"></div>
+<script src="js/partials.js"></script>
+<script src="js/main.js"></script>
+<script src="js/fashion.js"></script>
+</body>
+</html>

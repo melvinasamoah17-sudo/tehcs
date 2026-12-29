@@ -56,6 +56,7 @@
           ['index.html',   'Home'],
           ['services.html','Services'],
           ['store.html',   'Store'],
+          ['fashion.html', 'Fashion'],
           ['about.html',   'About Us'],
           ['process.html', 'Our Process'],
           ['contact.html', 'Contact Us']

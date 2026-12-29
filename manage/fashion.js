@@ -216,6 +216,7 @@ export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, search
         { name: 'priceGbp', label: 'Price in the UK (£)', type: 'number', min: 0.01, step: '0.01', value: p?.priceGbp ?? '', hint: 'Leave both empty and customers ask for a price.' },
         { name: 'photos', label: 'Add photos', type: 'file', accept: 'image/*', multiple: true, wide: true, hint: `Up to ${MAX_PHOTOS} photos. The first one shows in the shop.` },
         { name: 'kind', label: 'Stock', options: [['count', 'Count the stock'], ['order', 'Made to order (no stock to count)']], value: p && toOrder(p) ? 'order' : 'count', wide: true, onchange: (e) => el.classList.toggle('to-order', e.target.value === 'order') },
+        { name: 'best', label: 'Best seller', options: [['no', 'No'], ['yes', 'Yes, show it under Best sellers']], value: p?.best ? 'yes' : 'no', wide: true },
       ], p ? 'Save changes' : 'Add product', async (v, f) => {
         const files = [...f.elements.photos.files];
         if (kept.length + files.length > MAX_PHOTOS) throw friendly(`Please use at most ${MAX_PHOTOS} photos.`);
@@ -229,7 +230,7 @@ export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, search
         if (new Set(list.map((x) => looks(x).toLowerCase())).size < list.length) throw friendly('The same size and colour is listed twice.');
         const added = [];
         const data = {
-          name: v.name, category: v.category, description: v.description, variants: list,
+          name: v.name, category: v.category, description: v.description, variants: list, best: v.best === 'yes',
           priceGhs: v.priceGhs === '' ? null : Number(v.priceGhs), priceGbp: v.priceGbp === '' ? null : Number(v.priceGbp),
         };
         try {
