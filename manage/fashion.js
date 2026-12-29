@@ -19,7 +19,12 @@ const stepName = (s, o) => ({
 const nextStep = (o) => steps(o)[steps(o).indexOf(o.status) + 1];
 const tone = (s) => ({ placed: 'pending', completed: 'complete', cancelled: 'cancelled' }[s] ?? 'active');
 const cash = (n, currency) => (currency === 'GBP' ? `£${n.toFixed(2)}` : `GH₵ ${n.toFixed(2)}`);
-const total = (o) => o.itemsTotal + (o.deliveryFee ?? 0);
+// All money comes to TEHCS first. How customers pay, by currency and method.
+const PAY_WAYS = ['GHS MTN MoMo', 'GHS Telecel Cash', 'GHS AirtelTigo Money', 'GHS Bank transfer', 'GBP Bank transfer'];
+const owed = (o) => !!o.vendorId && o.paid && !o.sellerPaid && o.status === 'completed';
+const waiting = (o) => !!o.vendorId && !o.paid && o.status !== 'placed';
+const price = (o) => o.agreedPrice ?? o.itemsTotal;
+const total = (o) => price(o) + (o.deliveryFee ?? 0);
 const looks = (x) => [x.size, x.colour].filter(Boolean).join(', ');
 const photo = (u) => (/^https:\/\//.test(u ?? '') ? u : '');
 const toOrder = (p) => p.variants.some((v) => v.qty == null);
@@ -33,6 +38,7 @@ export async function setOrderStatus(api, order, status, extra = {}) {
     if (!now) throw friendly('This order no longer exists.');
     if (now.status !== order.status) throw friendly('This order has just changed. Please look at it again.');
     if (status !== nextStep(now) && !(status === 'cancelled' && isOpen(now))) throw friendly('This step is not possible now.');
+    if (now.vendorId && !now.paid && !['confirmed', 'cancelled'].includes(status)) throw friendly('Mark this order as paid first. The seller must not send it before TEHCS has the money.');
     const ops = [];
     const take = status === 'confirmed';
     if (take || (status === 'cancelled' && now.history.some((x) => x.status === 'confirmed'))) {
@@ -70,23 +76,31 @@ function warnings(o, products) {
   return out;
 }
 
+/** What staff call or text to the customer once everything is agreed. */
+const agreedText = (o) => (o.status === 'placed' ? `Hello ${o.customerName}, this is TEHCS about your order ${o.ref}.` : [
+  `Hello ${o.customerName}, this is TEHCS about your order ${o.ref}.`, `Items: ${cash(price(o), o.currency)}`,
+  o.delivery && `Delivery: ${o.deliveryFee ? cash(o.deliveryFee, o.currency) : 'free'}`, `Total: ${cash(total(o), o.currency)}`,
+  o.payInfo && `How to pay: ${o.payInfo}`, 'Thank you.'].filter(Boolean).join('\n'));
+
 export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, openChat, redraw }) {
   const tabs = [['orders', 'Orders'], ['products', 'Products'], ['sellers', 'Sellers']];
   if (!tabs.some(([k]) => k === tab)) tab = 'orders';
   const products = pageFeed('fashion_products', { order: 'createdAt' });
   const links = h('nav', { class: 'segments', 'aria-label': 'Fashion pages' }, tabs.map(([k, t]) => h('a', { href: `#fashion/${k}`, 'aria-current': k === tab ? 'page' : null }, t)));
+  const settings = pageFeed('fashion_settings', {});
+  const details = () => rows(settings).find((x) => x.id === 'payments') ?? {};
   const add = button('Add product', () => productForm(), { kind: 'primary', ic: 'plus' });
   let q = '', filter = tab === 'orders' ? 'open' : '';
   const search = (label) => searchBox(label, (v) => { q = v; redraw(); });
   const choose = (label, options) => pick(label, options, (v) => { filter = v; redraw(); }, filter);
 
   if (tab === 'orders') {
-    page('Fashion & Style', 'Orders from the fashion shop', [links, search('Search orders'), choose('Show', [['open', 'To do'], ['', 'All orders']])], () => ready('fashion_orders') ?? h('div', { class: 'card flush' }, table([
+    page('Fashion & Style', 'Orders from the fashion shop', [links, search('Search orders'), choose('Show', [['open', 'To do'], ['', 'All orders'], ['owed', 'Owed to sellers']]), button('How customers pay', payForm)], () => ready('fashion_orders') ?? [owedSums(), h('div', { class: 'card flush' }, table([
       ['Order', (o) => h('b', {}, o.ref), 'nowrap'], ['Customer', (o) => h('span', {}, h('b', {}, o.customerName), h('small', {}, o.phone))],
       ['Items', (o) => h('span', { class: 'clip' }, o.items.map((i) => `${i.qty} × ${i.name}`).join(', '))], ['Seller', (o) => o.vendorName],
       ['Total', (o) => h('span', {}, h('b', {}, cash(total(o), o.currency)), h('small', {}, o.paid ? 'Paid' : 'Not paid')), 'nowrap'],
       ['Status', (o) => badge(stepName(o.status, o), tone(o.status))], ['Ordered', (o) => when(o.createdAt), 'nowrap'],
-    ], rows('fashion_orders').filter((o) => (!filter || isOpen(o)) && has(q, o.ref, o.customerName, o.phone, o.vendorName, ...o.items.map((i) => i.name))), orderPanel, q || !filter ? 'No orders found.' : 'No orders to do right now.')), add);
+    ], rows('fashion_orders').filter((o) => (filter === 'owed' ? owed(o) : !filter || isOpen(o)) && has(q, o.ref, o.customerName, o.phone, o.vendorName, ...o.items.map((i) => i.name))), orderPanel, filter === 'owed' ? 'Nothing to pay to sellers right now.' : q || !filter ? 'No orders found.' : 'No orders to do right now.'))].filter(Boolean), add);
   } else if (tab === 'products') {
     page('Fashion & Style', 'What customers can buy', [links, search('Search products'), choose('Category', [['', 'All categories'], ...FASHION_CATEGORIES.map((c) => [c, c])])], () => ready(products) ?? (() => {
       const list = rows(products).filter((p) => (!filter || p.category === filter) && has(q, p.name, p.category, p.vendorName));
@@ -124,6 +138,24 @@ export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, search
     })(), add);
   }
 
+  function owedSums() {
+    if (filter !== 'owed') return null;
+    const sums = {};
+    for (const o of rows('fashion_orders').filter(owed)) { const k = `${o.vendorName}|${o.currency}`; sums[k] = (sums[k] ?? 0) + total(o); }
+    const list = Object.entries(sums).map(([k, n]) => { const [name, currency] = k.split('|'); return [name, cash(n, currency)]; });
+    return list.length > 0 && h('section', { class: 'card' }, h('header', {}, h('h2', {}, 'To pay to sellers')), facts(list));
+  }
+
+  function payForm() {
+    if (ready(settings)) { toast('Still loading. Please try again.'); return; }
+    dialog('How customers pay TEHCS', (close) => [h('p', { class: 'note' }, 'Customers see these once their order is confirmed. All money comes to TEHCS, also for sellers’ products.'), form(
+      PAY_WAYS.map((k, i) => ({ name: `way${i}`, label: `${k.slice(4)} (${k.startsWith('GBP') ? 'UK' : 'Ghana'})`, type: 'textarea', rows: 2, value: details()[k], maxlength: 500, wide: true, placeholder: k.includes('Bank') ? 'Bank, account name and number' : 'Number and name' })), 'Save', async (v) => {
+        await api.write(['set', 'fashion_settings/payments', Object.fromEntries(PAY_WAYS.map((k, i) => [k, v[`way${i}`]]))]);
+        toast('Payment details saved', 'good');
+        close();
+      })]);
+  }
+
   function orderPanel(o) {
     dialog(`Order ${o.ref}`, (close) => {
       const next = nextStep(o);
@@ -133,16 +165,18 @@ export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, search
         odd.length > 0 && h('div', { class: 'problem', role: 'alert' }, h('b', {}, 'Check before you confirm'), odd.map((w) => h('p', {}, w))),
         h('ul', { class: 'people' }, o.items.map((i) => h('li', {}, photo(i.image) && h('img', { class: 'thumb', src: i.image, alt: '' }),
           h('span', {}, h('b', {}, i.name), h('small', {}, [looks(i), `${i.qty} × ${cash(i.price, o.currency)}`].filter(Boolean).join(' · '))), h('b', {}, cash(i.price * i.qty, o.currency))))),
-        facts([['Items', cash(o.itemsTotal, o.currency)], ['Delivery', o.delivery && (o.deliveryFee == null ? 'Added when you confirm' : cash(o.deliveryFee, o.currency))], ['Total', cash(total(o), o.currency)],
-          ['Paying by', o.payment], ['Payment', o.paid ? 'Received' : 'Not received yet'], ['How to pay', o.payInfo], ['Customer', o.customerName], ['Phone', o.phone], ['Email', o.customerEmail],
+        facts([['Items', cash(o.itemsTotal, o.currency)], ['Agreed price', price(o) !== o.itemsTotal && cash(price(o), o.currency)], ['Delivery', o.delivery && (o.deliveryFee == null ? 'To be agreed' : cash(o.deliveryFee, o.currency))], ['Total', cash(total(o), o.currency)],
+          ['Paying by', o.payment], ['Payment', o.paid ? 'Received' : 'Not received yet'], ['How to pay', o.payInfo || details()[`${o.currency} ${o.payment}`]], ['Money to the seller', o.vendorId && o.paid && (o.sellerPaid ? 'Paid by TEHCS' : 'Still with TEHCS')], ['Customer', o.customerName], ['Phone', o.phone], ['Email', o.customerEmail],
           [o.delivery ? 'Address' : 'Collection', o.delivery ? o.address : 'The customer collects'], ['Note', o.note], ['Sold by', o.vendorName],
           ...o.history.map((x) => [stepName(x.status, o), when(x.at)])]),
-        contact(o.customerEmail, o.phone, `Your TEHCS fashion order ${o.ref}`),
+        contact(o.customerEmail, o.phone, `Your TEHCS fashion order ${o.ref}`, agreedText(o), o.currency === 'GBP'),
         h('div', { class: 'actions start' },
-          isOpen(o) && next && button(o.status === 'placed' ? 'Confirm this order' : `Mark as ${stepName(next, o).toLowerCase()}`, () => {
+          isOpen(o) && next && !waiting(o) && button(o.status === 'placed' ? 'Confirm this order' : `Mark as ${stepName(next, o).toLowerCase()}`, () => {
             if (o.status === 'placed') { close(); confirmForm(o); } else move(next, 'Order updated');
           }, { kind: 'primary' }),
+          isOpen(o) && o.status !== 'placed' && button('Change price, delivery or payment', () => { close(); confirmForm(o); }),
           button(o.paid ? 'Mark as not paid' : 'Mark as paid', async () => { if (await act(() => api.write(['update', `fashion_orders/${o.id}`, { paid: !o.paid, updatedAt: api.now() }]), o.paid ? 'Marked as not paid' : 'Marked as paid')) close(); }),
+          (owed(o) || o.sellerPaid) && button(o.sellerPaid ? 'Seller is not paid yet' : 'I have paid the seller', async () => { if (await act(() => api.write(['update', `fashion_orders/${o.id}`, { sellerPaid: !o.sellerPaid, updatedAt: api.now() }]), 'Saved')) close(); }),
           button('Message customer', () => { close(); openChat(o.uid, o.customerName, o.customerEmail); }),
           isOpen(o) && button('Cancel order', async () => {
             if (await confirmBox('Cancel this order?', `The customer will see that order ${o.ref} is cancelled.${o.status === 'placed' ? '' : ' The items go back into stock.'}${o.paid ? ' It is marked as paid, so remember to give the money back.' : ''}`, 'Cancel order')) move('cancelled', 'Order cancelled');
@@ -152,14 +186,20 @@ export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, search
 
   function confirmForm(o) {
     const byCash = o.payment.startsWith('Cash');
-    const last = rows('fashion_orders').find((x) => x.vendorId === o.vendorId && x.payment === o.payment && x.payInfo)?.payInfo;
-    dialog(`Confirm order ${o.ref}`, (close) => [h('p', { class: 'note' }, `The customer pays by ${o.payment}. The items come out of your stock.`), form([
-      ...(o.delivery ? [{ name: 'fee', label: `Delivery cost (${o.currency === 'GBP' ? '£' : 'GH₵'})`, type: 'number', min: 0, step: '0.01', required: true, wide: true, hint: 'Type 0 if delivery is free.' }] : []),
-      { name: 'payInfo', label: byCash ? 'Message to the customer' : 'How to pay', type: 'textarea', value: last ?? '', required: !byCash, wide: true, maxlength: 500, hint: byCash ? null : 'For example the mobile money number and name, or the bank details.' },
-    ], 'Confirm order', async (v) => {
-      await setOrderStatus(api, o, 'confirmed', { payInfo: v.payInfo, ...(o.delivery && { deliveryFee: Number(v.fee) }) });
-      toast('Order confirmed', 'good');
+    const last = o.payInfo || details()[`${o.currency} ${o.payment}`];
+    const isNew = o.status === 'placed';
+    dialog(isNew ? `Confirm order ${o.ref}` : `Order ${o.ref}`, (close) => [h('p', { class: 'note' }, `Agree everything with ${o.customerName} by phone or in person first. They would like to pay by ${o.payment}.`), form([
+      { name: 'price', label: `Agreed price for the items (${o.currency === 'GBP' ? '£' : 'GH₵'})`, type: 'number', min: 0.01, step: '0.01', value: price(o), required: true, wide: true },
+      ...(o.delivery ? [{ name: 'fee', label: `Delivery cost (${o.currency === 'GBP' ? '£' : 'GH₵'})`, type: 'number', min: 0, step: '0.01', value: o.deliveryFee ?? '', required: true, wide: true, hint: 'Type 0 if delivery is free.' }] : []),
+      { name: 'payInfo', label: byCash ? 'Message to the customer' : 'How to pay TEHCS', type: 'textarea', value: last ?? '', required: !byCash, wide: true, maxlength: 500, hint: byCash ? null : 'For example the mobile money number and name, or the bank details.' },
+    ], isNew ? 'Confirm order' : 'Save', async (v) => {
+      const agreed = { payInfo: v.payInfo, agreedPrice: Number(v.price), ...(o.delivery && { deliveryFee: Number(v.fee) }) };
+      if (isNew) await setOrderStatus(api, o, 'confirmed', agreed);
+      else await api.write(['update', `fashion_orders/${o.id}`, { ...agreed, updatedAt: api.now() }]);
+      toast(isNew ? 'Order confirmed' : 'Saved', 'good');
       close();
+      const now = { ...o, ...agreed, status: isNew ? 'confirmed' : o.status };
+      dialog(`Tell ${o.customerName}`, () => [h('p', { class: 'text card' }, agreedText(now)), contact(o.customerEmail, o.phone, `Your TEHCS fashion order ${o.ref}`, agreedText(now), o.currency === 'GBP')]);
     })]);
   }
 

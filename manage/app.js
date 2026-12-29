@@ -87,12 +87,16 @@ async function act(job, done) {
 
 const tidyEmail = (v) => (v ?? '').trim().toLowerCase();
 const mail = (to, subject = '') => `mailto:${encodeURIComponent(to)}${subject && `?subject=${encodeURIComponent(subject)}`}`;
-const contact = (email, phone, subject) => {
-  const digits = (phone ?? '').replace(/\D/g, '');
+/** `text` fills in the message; `uk` says which country a local number is in. */
+const contact = (email, phone, subject, text = '', uk = null) => {
+  let digits = (phone ?? '').replace(/\D/g, '').replace(/^00/, '');
+  if (uk != null) digits = digits.replace(/^0/, uk ? '44' : '233');
+  const body = encodeURIComponent(text);
   return h('div', { class: 'contact' },
-    email && h('a', { class: 'btn', href: mail(email, subject) }, icon('enquiries'), 'Email'),
+    email && h('a', { class: 'btn', href: mail(email, subject) + (text && `&body=${body}`) }, icon('enquiries'), 'Email'),
     digits && h('a', { class: 'btn', href: `tel:${phone.replace(/[^\d+]/g, '')}` }, icon('phone'), 'Call'),
-    digits.length > 9 && !digits.startsWith('0') && h('a', { class: 'btn', href: `https://wa.me/${digits}`, target: '_blank', rel: 'noopener' }, icon('messages'), 'WhatsApp'));
+    digits && text && h('a', { class: 'btn', href: `sms:${phone.replace(/[^\d+]/g, '')}?body=${body}` }, icon('messages'), 'Text'),
+    digits.length > 9 && !digits.startsWith('0') && h('a', { class: 'btn', href: `https://wa.me/${digits}${text && `?text=${body}`}`, target: '_blank', rel: 'noopener' }, icon('messages'), 'WhatsApp'));
 };
 const facts = (list) => h('dl', {}, list.filter(([, v]) => v).map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
 const has = (q, ...values) => values.join(' ').toLowerCase().includes(q.trim().toLowerCase());
@@ -271,10 +275,10 @@ function bookingPanel(b) {
     return [statusBadge(b.status), facts([
       ['Customer', b.clientName], ['Phone', b.phone], ['Email', b.clientEmail], ['Date', [b.date, b.time].filter(Boolean).join(', ')],
       ['Address', b.address], ['Agreed price', b.agreedPrice || 'Not agreed yet'], ['Notes', b.notes], ['Category', b.category], ['Staff notes', b.completionNotes], ['Booked', when(b.createdAt)]]),
-    contact(b.clientEmail, b.phone, `Your TEHCS booking: ${b.service ?? ''}`),
+    contact(b.clientEmail, b.phone, `Your TEHCS booking: ${b.service ?? ''}`, b.agreedPrice ? `Hello ${b.clientName}, this is TEHCS. The agreed price for ${b.service} on ${b.date} is ${b.agreedPrice}. Thank you.` : '', b.agreedPrice ? b.agreedPrice.includes('£') : null),
     h('form', { class: 'field', onsubmit: savePrice }, h('label', { for: 'price' }, 'Agreed price'),
       h('div', { class: 'with-button' }, price, h('button', { type: 'submit', class: 'btn' }, 'Save price')),
-      h('small', {}, 'Agree it with the customer first. They see it in their bookings, and so does the staff member.')),
+      h('small', {}, 'Agree it with the customer first. They see it in their bookings, and so does the staff member. Once it is saved, open the booking again to text it to them.')),
     h('div', { class: 'field' }, h('label', { for: 'assign' }, 'Staff member'), assign, h('small', {}, 'Choosing someone makes the booking active and shows it in their jobs.')),
     h('div', { class: 'field' }, h('span', { class: 'label' }, 'Change status'), h('div', { class: 'actions start' },
       Object.entries(STATUS).filter(([k]) => k !== (b.status || 'pending')).map(([k, [t]]) => button(t, () => setStatus(k, close))))),
