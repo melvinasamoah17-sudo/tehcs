@@ -99,6 +99,18 @@ const contact = (email, phone, subject, text = '', uk = null) => {
     digits.length > 9 && !digits.startsWith('0') && h('a', { class: 'btn', href: `https://wa.me/${digits}${text && `?text=${body}`}`, target: '_blank', rel: 'noopener' }, icon('messages'), 'WhatsApp'));
 };
 const facts = (list) => h('dl', {}, list.filter(([, v]) => v).map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
+/** Links to the places a customer pinned on the map in the app. */
+const mapLinks = (d) => {
+  const link = (label, lat, lng) => Number.isFinite(lat) && Number.isFinite(lng)
+    && h('a', { class: 'btn', target: '_blank', rel: 'noopener', href: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}` }, label);
+  const to = link('Drop-off map', d.toLat, d.toLng);
+  const links = [link(to ? 'Pickup map' : 'Open map', d.lat, d.lng), to].filter(Boolean);
+  return links.length ? h('div', { class: 'actions start' }, links) : null;
+};
+const listPhotos = (d) => {
+  const urls = (Array.isArray(d.photoUrls) ? d.photoUrls : []).filter(safeUrl);
+  return urls.length ? h('div', { class: 'field' }, h('span', { class: 'label' }, 'Photos of the list'), h('div', { class: 'photos' }, urls.map(photo))) : null;
+};
 const has = (q, ...values) => values.join(' ').toLowerCase().includes(q.trim().toLowerCase());
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -275,6 +287,7 @@ function bookingPanel(b) {
     return [statusBadge(b.status), facts([
       ['Customer', b.clientName], ['Phone', b.phone], ['Email', b.clientEmail], ['Date', [b.date, b.time].filter(Boolean).join(', ')],
       ['Address', b.address], ['Agreed price', b.agreedPrice || 'Not agreed yet'], ['Notes', b.notes], ['Category', b.category], ['Staff notes', b.completionNotes], ['Booked', when(b.createdAt)]]),
+    mapLinks(b), listPhotos(b),
     contact(b.clientEmail, b.phone, `Your TEHCS booking: ${b.service ?? ''}`, b.agreedPrice ? `Hello ${b.clientName}, this is TEHCS. The agreed price for ${b.service} on ${b.date} is ${b.agreedPrice}. Thank you.` : '', b.agreedPrice ? b.agreedPrice.includes('£') : null),
     h('form', { class: 'field', onsubmit: savePrice }, h('label', { for: 'price' }, 'Agreed price'),
       h('div', { class: 'with-button' }, price, h('button', { type: 'submit', class: 'btn' }, 'Save price')),
@@ -315,6 +328,8 @@ function bookingForm(b) {
       const [y, m, d] = v.date.split('-');
       v.date = `${d}/${m}/${y}`;
       v.time ||= 'Flexible';
+      // A pin the customer dropped no longer matches an address typed here.
+      if (b && v.address !== b.address) for (const k of ['lat', 'lng', 'toLat', 'toLng']) if (k in b) v[k] = api.clear();
       if (b) await api.write(['update', `bookings/${b.id}`, v]);
       else await api.add('bookings', { ...v, uid, icon: '📋', status: 'pending', createdBy: 'admin', createdAt: api.now(), ...(staff && assignment(staff)) });
       toast(b ? 'Booking saved' : 'Booking added', 'good');
@@ -496,6 +511,7 @@ function quotes() {
       h('header', {}, h('h2', {}, q.clientName || 'Customer'), badge(q.status === 'reviewed' ? 'Reviewed' : 'Waiting', q.status === 'reviewed' ? 'complete' : 'pending')),
       h('p', { class: 'text' }, q.description),
       facts([['Budget', q.budget], ['Address', q.address], ['Phone', q.clientPhone], ['Email', q.clientEmail], ['Sent', when(q.createdAt)]]),
+      mapLinks(q),
       h('div', { class: 'photos' }, (q.photoUrls ?? []).filter(safeUrl).map(photo)),
       h('div', { class: 'actions start' },
         q.status !== 'reviewed' && button('Mark reviewed', () => act(() => api.write(['update', `quote_requests/${q.id}`, { status: 'reviewed' }]), 'Marked as reviewed'), { kind: 'primary' }),
