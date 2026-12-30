@@ -7,6 +7,7 @@
   'use strict';
 
   var CATALOG = window.TEHCS_CATALOG;
+  var PHOTOS = window.TEHCS_PHOTOS || {};
   var bookHref = window.TEHCS_BOOK_HREF;
   var list = document.getElementById('svc-list');
   var search = document.getElementById('svc-search');
@@ -63,7 +64,12 @@
       var items = g.services.map(function (s) {
         var name = s[0], emoji = s[1], dur = s[2], desc = s[3];
         var card = el('article', 'svc-item');
-        card.appendChild(el('span', 'si-ico', emoji)).setAttribute('aria-hidden', 'true');
+        var ico = card.appendChild(el('span', 'si-ico', PHOTOS[name] ? null : emoji));
+        ico.setAttribute('aria-hidden', 'true');
+        if (PHOTOS[name]) {
+          var pic = ico.appendChild(el('img'));
+          pic.loading = 'lazy'; pic.alt = ''; pic.src = 'images/services/' + PHOTOS[name] + '.jpg';
+        }
         var body = card.appendChild(el('div', 'si-body'));
         body.appendChild(el('h5', null, name));
         var d = body.appendChild(el('span', 'si-dur'));

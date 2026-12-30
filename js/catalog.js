@@ -118,7 +118,7 @@ window.TEHCS_CATALOG = [
     key: 'homecare', label: 'Home Care', cls: 'cat-h',
     sub: 'Personal Care · Senior Care · Live-in · Night Care',
     intro: {
-      img: 'https://images.unsplash.com/photo-1576765608535-5f04d1e3f289?w=800&q=80&fit=crop', alt: 'Carer supporting a client at home',
+      img: 'images/services/senior.jpg', alt: 'Carer supporting a client at home',
       title: 'Compassionate care in<br>the comfort of home.',
       text: 'Hands-on personal care, companionship and round-the-clock support — built around a care plan we agree with you and your family.'
     },
@@ -151,7 +151,7 @@ window.TEHCS_CATALOG = [
     key: 'medical', label: 'Medical', cls: 'cat-m',
     sub: 'Doctors · Nursing · Wound Care · Therapy',
     intro: {
-      img: 'images/P Doctors.jpg', alt: 'Doctor on a home visit',
+      img: 'images/services/nurse.jpg', alt: 'TEHCS nurse in uniform',
       title: 'Qualified clinical care,<br>wherever you need it.',
       text: 'Doctors, nurses, therapists and pharmacist support — at home, in care settings and in the community.'
     },
@@ -172,7 +172,7 @@ window.TEHCS_CATALOG = [
     key: 'nonmedical', label: 'Non-Medical', cls: 'cat-n',
     sub: 'Childcare · Errands · Events · Moving',
     intro: {
-      img: 'images/Nanny.jpg', alt: 'Nanny caring for a child',
+      img: 'images/services/shopper.jpg', alt: 'TEHCS shopper choosing groceries for a client',
       title: 'Everyday help that keeps<br>life running smoothly.',
       text: 'Childcare, errands, staffing for shops and events, house sitting and moving help — reliable people for the tasks that fill your week.'
     },
@@ -242,7 +242,7 @@ window.TEHCS_CATALOG = [
     key: 'construction', label: 'Construction', cls: 'cat-c',
     sub: 'Plumbing · Electrical · Building · Renovation',
     intro: {
-      img: 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?w=800&q=80&fit=crop', alt: 'Construction workers on site',
+      img: 'images/services/builders.jpg', alt: 'Two builders in hard hats outside a new house',
       title: 'Building your space<br>with skill and precision.',
       text: 'Qualified trades for everything from plumbing and electrics to full building projects and interior finishes — with transparent pricing and reliable timelines.'
     },
@@ -279,4 +279,50 @@ window.TEHCS_CATALOG = [
 /* contact-form link that pre-selects a service in the dropdown */
 window.TEHCS_BOOK_HREF = function (name) {
   return 'contact.html?service=' + encodeURIComponent(name);
+};
+
+/* Which picture belongs to which service: images/services/<name>.jpg.
+   Mirrors lib/widgets/service_photos.dart in the app. */
+window.TEHCS_PHOTOS = {
+  'Domestic Cleaning': 'house_cleaning',
+  'Deep Cleaning': 'deep_cleaning',
+  'Office Cleaning': 'office_cleaning',
+  'Commercial Cleaning': 'window_cleaning',
+  'Hotel & Hospitality Cleaning': 'hotel_cleaning',
+  'After-Builders Cleaning': 'after_builders',
+  'Wash & Dry': 'towels',
+  'Personal Care': 'personal_care',
+  'Senior Care': 'companion',
+  'Companionship': 'flowers',
+  'Medication Reminders': 'medication',
+  'Meal Preparation': 'cook',
+  'Shopping Assistance': 'shopper',
+  'Live-in Care': 'livein',
+  'Respite Care': 'walking',
+  'Occupational Therapy': 'physio',
+  'Doctors & Healthcare Professionals': 'doctor',
+  'Nursing Care': 'nurse',
+  'Health Assessments & Monitoring': 'personal_care',
+  'Wound Care & Dressing': 'wound',
+  'Therapists & Psychologists': 'therapist',
+  'Pharmacist Support & Medication Management': 'pharmacist',
+  'Babysitting Services': 'babysitting',
+  'Nanny Services': 'nanny',
+  'Grocery Shopping': 'grocery',
+  'Personal Shopping': 'shopper',
+  'Errand Services': 'errand',
+  'Prescription Collection': 'pharmacist',
+  'Driver/Delivery Assistant': 'driver',
+  'Companionship Services': 'companion',
+  'Pet Sitting': 'pet',
+  'Parcel Collection & Drop-Off': 'parcel',
+  'Moving-Day Assistance': 'moving',
+  'Plumbing': 'plumbing',
+  'Electrical Work': 'electrical',
+  'Carpentry': 'carpentry',
+  'General Building Work': 'building',
+  'Painting & Decorating': 'painting',
+  'Interior Decoration': 'interior',
+  'Flooring': 'flooring',
+  'Handyman Services': 'handyman'
 };
