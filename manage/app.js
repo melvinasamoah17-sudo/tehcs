@@ -7,7 +7,7 @@ import { fashionPage } from './fashion.js';
 
 const ADMIN = 'twitchempireinfo@gmail.com'; // also enforced by the database rules
 const IDLE_MINUTES = 30;
-const CATEGORIES = ['Cleaning', 'Laundry', 'Delivery', 'Home Care', 'Medical', 'Non-Medical', 'Construction'];
+const CATEGORIES = ['Cleaning', 'Laundry', 'Delivery', 'Beauty Care', 'Home Care', 'Medical', 'Non-Medical', 'Construction'];
 const ROLES = ['Carer', 'Cleaner', 'Cook / Chef', 'Driver', 'Rider', 'Nurse', 'Plumber', 'Electrician', 'Builder', 'Other'];
 const STATUS = {
   pending: ['Pending', 's2'], active: ['Active', 's1'], complete: ['Complete', 's3'], cancelled: ['Cancelled', 's0'],

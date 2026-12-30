@@ -115,6 +115,53 @@ window.TEHCS_CATALOG = [
     ]
   },
   {
+    key: 'beauty', label: 'Beauty Care', cls: 'cat-b',
+    sub: 'Hair · Barbering · Makeup · Nails · Facials at home',
+    intro: {
+      img: 'images/beauty.jpg', alt: 'TEHCS barber, makeup artist and hairdresser with clients at home',
+      title: 'Beauty care,<br>at your doorstep.',
+      text: 'No need to travel to a salon or barbershop. Book a qualified beauty professional and they come to your home with what they need. We agree the price with you first.'
+    },
+    groups: [
+      { name: 'Hairdressing', emoji: '💇🏾‍♀️', color: '#9B2193',
+        desc: 'Braids, weaves, wigs and natural hair, styled at home.',
+        services: [
+          ['Braiding', '💇🏾‍♀️', '2–6 hrs', 'Braids and cornrows in the style and length you choose.'],
+          ['Weaving', '🎀', '2–4 hrs', 'Weaves and extensions, sewn in and styled at home.'],
+          ['Wig Styling & Fitting', '👩🏾', '1–3 hrs', 'Wigs fitted, cut and styled to suit you.'],
+          ['Natural Hair Styling', '🌿', '1–3 hrs', 'Washing, treating and styling natural hair.']
+        ] },
+      { name: 'Barbering', emoji: '💈', color: '#1B2B5E',
+        desc: 'Haircuts, beard trimming and shaving.',
+        services: [
+          ['Haircut', '💈', '30–60 mins', 'A fresh cut at home, from simple trims to fades.'],
+          ['Beard Trimming', '🧔🏾', '20–40 mins', 'Your beard trimmed, shaped and lined up.'],
+          ['Shaving & Grooming', '🪒', '20–40 mins', 'A clean, careful shave and tidy finish.']
+        ] },
+      { name: 'Makeup', emoji: '💄', color: '#B4235A',
+        desc: 'Bridal, birthday, party and everyday makeup.',
+        services: [
+          ['Bridal Makeup', '👰🏾', '1–3 hrs', 'Wedding-day makeup for the bride, family and bridesmaids.'],
+          ['Birthday Makeup', '🎂', '1–2 hrs', 'A special look for your birthday or photo shoot.'],
+          ['Party & Event Makeup', '🎉', '1–2 hrs', 'Makeup for parties, dinners and special occasions.'],
+          ['Everyday Makeup', '💄', '30–60 mins', 'A light, natural look for work or a day out.']
+        ] },
+      { name: 'Nail Care', emoji: '💅🏾', color: '#6C4BB5',
+        desc: 'Manicures, pedicures and nail extensions.',
+        services: [
+          ['Manicure', '💅🏾', '45–60 mins', 'Hands and nails cleaned, shaped and polished.'],
+          ['Pedicure', '🦶🏾', '45–60 mins', 'Feet and toenails cleaned, shaped and polished.'],
+          ['Nail Extensions', '✨', '1–2 hrs', 'Longer nails in the shape, colour and design you like.']
+        ] },
+      { name: 'Beauty Treatments', emoji: '🌸', color: '#00707F',
+        desc: 'Facials and selected home beauty treatments.',
+        services: [
+          ['Facial & Skincare', '🧖🏾‍♀️', '1 hr', 'A relaxing facial, with products chosen for your skin.'],
+          ['Home Beauty Treatments', '🌸', 'Flexible', 'Selected treatments at home. Tell us what you would like.']
+        ] }
+    ]
+  },
+  {
     key: 'homecare', label: 'Home Care', cls: 'cat-h',
     sub: 'Personal Care · Senior Care · Live-in · Night Care',
     intro: {
@@ -291,6 +338,14 @@ window.TEHCS_PHOTOS = {
   'Hotel & Hospitality Cleaning': 'hotel_cleaning',
   'After-Builders Cleaning': 'after_builders',
   'Wash & Dry': 'towels',
+  'Braiding': 'braiding',
+  'Natural Hair Styling': 'natural_hair',
+  'Haircut': 'haircut',
+  'Beard Trimming': 'barbering',
+  'Bridal Makeup': 'makeup',
+  'Everyday Makeup': 'everyday_makeup',
+  'Manicure': 'nails',
+  'Facial & Skincare': 'facial',
   'Personal Care': 'personal_care',
   'Senior Care': 'companion',
   'Companionship': 'flowers',

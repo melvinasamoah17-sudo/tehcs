@@ -123,15 +123,23 @@
     empty.hidden = total > 0;
   }
 
+  /* the tabs scroll sideways on phones: put the active one in the middle */
+  function showTab(b) {
+    var bar = b.parentNode, t = b.getBoundingClientRect(), r = bar.getBoundingClientRect();
+    bar.scrollLeft += t.left - r.left - (r.width - t.width) / 2;
+  }
+  if (document.fonts) document.fonts.ready.then(function () {   /* the web font changes the widths */
+    var on = document.querySelector('.tab-btn.active');
+    if (on) showTab(on);
+  });
+
   function setTab(name) {
     state.tab = name;
     tabs.forEach(function (b) {
       var on = b.dataset.tab === name;
       b.classList.toggle('active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
-      if (on && b.parentNode.scrollWidth > b.parentNode.clientWidth) {
-        b.parentNode.scrollLeft = b.offsetLeft - 16;   /* keep the active tab visible on phones */
-      }
+      if (on) showTab(b);
     });
     apply();
   }
@@ -143,7 +151,7 @@
   });
   search.addEventListener('input', function () { state.q = search.value; apply(); });
 
-  /* ── start: honour #cleaning / #laundry / #delivery / #homecare / #medical / #nonmedical / #construction ── */
+  /* ── start: honour #cleaning / #laundry / #delivery / #beauty / #homecare / #medical / #nonmedical / #construction ── */
   function fromHash() {
     var h = (location.hash || '').replace('#', '');
     h = ALIAS[h] || h;
