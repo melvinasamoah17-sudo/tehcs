@@ -4,6 +4,7 @@ import {
 } from './ui.js';
 import { store } from './store.js';
 import { fashionPage } from './fashion.js';
+import { paymentsPage, recordForm, parsePrice, isPaid, payText } from './payments.js';
 
 const ADMIN = 'twitchempireinfo@gmail.com'; // also enforced by the database rules
 const IDLE_MINUTES = 30;
@@ -29,6 +30,7 @@ const FEEDS = {
   notifications: { order: 'createdAt', max: 50 },
   fashion_orders: { order: 'createdAt', max: 300 },
   fashion_vendors: {},
+  payments: { order: 'createdAt', max: 500 },
 };
 let S = {};
 let redraw = () => {};
@@ -40,6 +42,7 @@ const NEWS = {
   quote_requests: (r) => `New quote request from ${r.clientName || 'a customer'}`,
   fashion_orders: (r) => `New fashion order from ${r.customerName || 'a customer'}`,
   fashion_vendors: (r) => r.status === 'pending' && `${r.shopName} asks to sell in the fashion shop`,
+  payments: (r) => r.provider === 'manual' ? '' : r.status === 'paid' && `Payment from ${r.customer || 'a customer'}`,
   enquiries: (r) => `New website enquiry from ${r.from_name || 'someone'}`,
   notifications: (r) => r.title && `${r.title}: ${r.body ?? ''}`,
 };
@@ -238,9 +241,9 @@ function bookings(startStatus = '') {
 
 function exportCsv(list) {
   if (!list.length) { toast('There are no bookings to download.'); return; }
-  const cols = [['Booking ID', 'id'], ['Service', 'service'], ['Category', 'category'], ['Customer', 'clientName'], ['Email', 'clientEmail'], ['Phone', 'phone'], ['Date', 'date'], ['Time', 'time'], ['Address', 'address'], ['Notes', 'notes'], ['Agreed price', 'agreedPrice'], ['Status', 'status'], ['Staff', 'assignedStaffName'], ['Booked on', 'createdAt']];
+  const cols = [['Booking ID', 'id'], ['Service', 'service'], ['Category', 'category'], ['Customer', 'clientName'], ['Email', 'clientEmail'], ['Phone', 'phone'], ['Date', 'date'], ['Time', 'time'], ['Address', 'address'], ['Notes', 'notes'], ['Agreed price', 'agreedPrice'], ['Payment', 'payState'], ['Status', 'status'], ['Staff', 'assignedStaffName'], ['Booked on', 'createdAt']];
   const cell = (v) => {
-    let t = v instanceof Date ? `${dayText(v)} ${clock(v)}` : String(v ?? '');
+    let t = v instanceof Date ? `${dayText(v)} ${clock(v)}` : v?.status ? payText(v) : String(v ?? '');
     // Stops Excel running typed text such as "=..." as a formula.
     if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
     return `"${t.replace(/"/g, '""')}"`;
@@ -286,17 +289,18 @@ function bookingPanel(b) {
     };
     return [statusBadge(b.status), facts([
       ['Customer', b.clientName], ['Phone', b.phone], ['Email', b.clientEmail], ['Date', [b.date, b.time].filter(Boolean).join(', ')],
-      ['Address', b.address], ['Agreed price', b.agreedPrice || 'Not agreed yet'], ['Notes', b.notes], ['Category', b.category], ['Staff notes', b.completionNotes], ['Booked', when(b.createdAt)]]),
+      ['Address', b.address], ['Agreed price', b.agreedPrice || 'Not agreed yet'], ['Payment', payText(b.payState) || 'Not paid yet'], ['Notes', b.notes], ['Category', b.category], ['Staff notes', b.completionNotes], ['Booked', when(b.createdAt)]]),
     mapLinks(b), listPhotos(b),
     contact(b.clientEmail, b.phone, `Your TEHCS booking: ${b.service ?? ''}`, b.agreedPrice ? `Hello ${b.clientName}, this is TEHCS. The agreed price for ${b.service} on ${b.date} is ${b.agreedPrice}. Thank you.` : '', b.agreedPrice ? b.agreedPrice.includes('£') : null),
-    h('form', { class: 'field', onsubmit: savePrice }, h('label', { for: 'price' }, 'Agreed price'),
+    isPaid(b.payState) ? null : h('form', { class: 'field', onsubmit: savePrice }, h('label', { for: 'price' }, 'Agreed price'),
       h('div', { class: 'with-button' }, price, h('button', { type: 'submit', class: 'btn' }, 'Save price')),
-      h('small', {}, 'Agree it with the customer first. They see it in their bookings, and so does the staff member. Once it is saved, open the booking again to text it to them.')),
+      h('small', {}, 'Agree it with the customer first. Type one amount with its currency, such as £25, so they can also pay it in the app. Once it is saved, open the booking again to text it to them.')),
     h('div', { class: 'field' }, h('label', { for: 'assign' }, 'Staff member'), assign, h('small', {}, 'Choosing someone makes the booking active and shows it in their jobs.')),
     h('div', { class: 'field' }, h('span', { class: 'label' }, 'Change status'), h('div', { class: 'actions start' },
       Object.entries(STATUS).filter(([k]) => k !== (b.status || 'pending')).map(([k, [t]]) => button(t, () => setStatus(k, close))))),
     h('div', { class: 'actions start' },
       button('Edit details', () => { close(); bookingForm(b); }),
+      !isPaid(b.payState) && b.status !== 'cancelled' && button('Record a payment', () => { close(); recordForm(api, 'booking', b, parsePrice(b.agreedPrice)); }),
       b.uid && button('Message customer', () => { close(); openChat(b.uid, b.clientName, b.clientEmail); }),
       customer && button('Customer record', () => { close(); customerPanel(customer); }),
       button('Delete', async () => {
@@ -322,7 +326,7 @@ function bookingForm(b) {
       { name: 'time', label: 'Time', value: b?.time, placeholder: 'For example 10:30 AM', maxlength: 30 },
       !b && { name: 'staff', label: 'Staff member', options: staffOptions(), hint: 'Leave unassigned to offer it to staff in this category.' },
       { name: 'address', label: 'Address', value: b?.address, required: true, wide: true, maxlength: 600, hint: 'For a delivery or journey, give both the pickup and the destination.' },
-      { name: 'agreedPrice', label: 'Agreed price', value: b?.agreedPrice, placeholder: 'For example GH₵ 80 or £25', maxlength: 30 },
+      !isPaid(b?.payState) && { name: 'agreedPrice', label: 'Agreed price', value: b?.agreedPrice, placeholder: 'For example GH₵ 80 or £25', maxlength: 30 },
       { name: 'notes', label: 'Notes', type: 'textarea', value: b?.notes, wide: true, maxlength: 2000 },
     ].filter(Boolean), b ? 'Save changes' : 'Add booking', async ({ uid, staff, ...v }) => {
       const [y, m, d] = v.date.split('-');
@@ -754,6 +758,8 @@ const PAGES = [
   ['services', 'Services', 'services', services],
   ['fashion', 'Fashion', 'fashion', (tab) => fashionPage(tab, { api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, openChat, redraw: () => redraw() }),
     () => rows('fashion_orders').filter((o) => o.status === 'placed').length + rows('fashion_vendors').filter((v) => v.status === 'pending').length],
+  ['payments', 'Payments', 'payments', () => paymentsPage({ api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, redraw: () => redraw() }),
+    () => rows('payments').filter((p) => (p.duplicate && ['paid', 'part_refunded'].includes(p.status)) || p.disputed).length],
   ['store', 'Store', 'store', storePage],
   ['announcements', 'Announcements', 'announcements', announcements],
   ['reviews', 'Reviews', 'reviews', reviewsPage],

@@ -1,0 +1,146 @@
+// Payments: what came in, by card (Stripe, written by the server) or by hand
+// (recorded here). The record formats are the same as in functions/payments.js
+// of the app; amounts are whole pence or pesewas.
+import { h, button, empty, badge, dialog, confirmBox, form, table, toast, when } from './ui.js';
+
+const PLACES = { booking: 'bookings', fashion: 'fashion_orders' };
+const WAYS = ['Cash', 'Bank transfer', 'MTN MoMo', 'Telecel Cash', 'AirtelTigo Money', 'Card machine'];
+const STATUS = {
+  paid: ['Paid', 'complete'], part_refunded: ['Partly given back', 'active'], refunded: ['Given back', 'cancelled'],
+  pending: ['Waiting', 'pending'], expired: ['Not paid', 'cancelled'], void: ['Mistake', 'cancelled'],
+};
+export const sum = (n, currency) => `${currency === 'GBP' ? '£' : 'GH₵ '}${(n / 100).toFixed(2)}`;
+export const isPaid = (state) => ['paid', 'part_refunded'].includes(state?.status);
+export const payText = (state) => (!state ? '' : `${STATUS[state.status]?.[0] ?? 'Not paid'}: ${sum(state.amount, state.currency)}${state.refunded ? `, ${sum(state.refunded, state.currency)} given back` : ''}${state.by === 'manual' ? ' (by hand)' : ' (card)'}${state.test ? ' TEST' : ''}`);
+const real = (p) => ['paid', 'part_refunded', 'refunded'].includes(p.status);
+const left = (p) => p.amount - (p.refunded ?? 0);
+
+/** '£25' → { amount: 2500, currency: 'GBP' }, or null when it is not one clear amount. */
+export function parsePrice(text) {
+  const m = /^(£|GBP|GH[₵¢CS])?\s*(\d{1,3}(?:,\d{3})+|\d{1,7})(?:\.(\d{1,2}))?\s*(£|GBP|GH[₵¢CS])?$/i.exec((text ?? '').trim());
+  if (!m || !m[1] === !m[4]) return null;
+  const amount = Number(m[2].replace(/,/g, '')) * 100 + Number((m[3] || '').padEnd(2, '0'));
+  return amount ? { amount, currency: /^GH/i.test(m[1] || m[4]) ? 'GHS' : 'GBP' } : null;
+}
+
+/** Saves money that came in by hand, on the booking or order as well. */
+export function recordPayment(api, kind, r, { amount, currency, method }) {
+  const id = crypto.randomUUID();
+  const short = { status: 'paid', amount, currency, refunded: 0, test: false };
+  return api.write(
+    ['set', `payments/${id}`, {
+      ...short, provider: 'manual', method, kind, recordId: r.id, ref: id.slice(0, 8).toUpperCase(),
+      uid: r.uid ?? '', customer: r.clientName ?? r.customerName ?? '', email: r.clientEmail ?? r.customerEmail ?? '',
+      what: kind === 'booking' ? r.service ?? 'Booking' : `Fashion order ${r.ref}`,
+      category: kind === 'booking' ? r.category ?? '' : 'Fashion & Style', parts: [], createdAt: api.now(), paidAt: api.now(),
+    }],
+    ['update', `${PLACES[kind]}/${r.id}`, { payState: { ...short, id, by: 'manual' }, ...(kind === 'fashion' && { paid: true, updatedAt: api.now() }) }],
+  );
+}
+
+/** Takes back a payment that was recorded by hand: 'refunded' or 'void'. */
+export function undoPayment(api, { id, kind, recordId, amount, currency }, status) {
+  const refunded = status === 'refunded' ? amount : 0;
+  return api.write(
+    ['update', `payments/${id}`, { status, refunded, updatedAt: api.now() }],
+    ['update', `${PLACES[kind]}/${recordId}`, {
+      payState: status === 'void' ? api.clear() : { id, by: 'manual', status, amount, currency, refunded, test: false },
+      ...(kind === 'fashion' && { paid: false, updatedAt: api.now() }),
+    }],
+  );
+}
+
+export function recordForm(api, kind, r, due) {
+  dialog('Record a payment', (close) => [
+    h('p', { class: 'note' }, 'For money that already reached TEHCS another way, such as cash or a bank transfer. The customer sees it as paid and gets a receipt in the app.'),
+    form([
+      { name: 'amount', label: 'Amount', type: 'number', min: 0.01, step: '0.01', value: due ? (due.amount / 100).toFixed(2) : '', required: true },
+      { name: 'currency', label: 'Currency', options: [['GBP', '£ (UK)'], ['GHS', 'GH₵ (Ghana)']], value: due?.currency ?? 'GHS', required: true },
+      { name: 'method', label: 'Paid with', options: [...new Set([...WAYS, r.payment].filter(Boolean))], value: r.payment ?? WAYS[0], required: true, wide: true },
+    ], 'Save payment', async (v) => {
+      await recordPayment(api, kind, r, { ...v, amount: Math.round(Number(v.amount) * 100) });
+      toast('Payment saved', 'good');
+      close();
+    })]);
+}
+
+export function paymentsPage({ api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, redraw }) {
+  const settings = pageFeed('payment_settings', {});
+  let q = '', status = 'real', currency = '', category = '', shown = 50;
+  const change = (fn) => (v) => { fn(v); shown = 50; redraw(); };
+  const list = () => rows('payments').filter((p) => (status === 'real' ? real(p) : status === 'check' ? p.duplicate || p.disputed : !status || p.status === status)
+    && (!currency || p.currency === currency) && (!category || p.category === category) && has(q, p.customer, p.email, p.what, p.ref));
+
+  page('Payments', 'Money from customers, by card or by hand', [
+    searchBox('Search name, service or receipt number', change((v) => { q = v; })),
+    pick('Status', [['real', 'All payments'], ['', 'Also unfinished tries'], ['check', 'To check'], ...Object.entries(STATUS).map(([k, [t]]) => [k, t])], change((v) => { status = v; }), status),
+    pick('Country', [['', 'Both countries'], ['GBP', 'UK (£)'], ['GHS', 'Ghana (GH₵)']], change((v) => { currency = v; })),
+    pick('Service', [['', 'All services'], ...[...new Set(rows('payments').map((p) => p.category).filter(Boolean))].sort().map((c) => [c, c])], change((v) => { category = v; })),
+  ], () => {
+    const wait = ready('payments', settings);
+    if (wait) return wait;
+    const all = list();
+    const money = all.filter((p) => real(p) && !p.test);
+    const check = rows('payments').filter((p) => p.duplicate && left(p) > 0 && real(p) || p.disputed).length;
+    const total = (label, code) => h('section', { class: 'card stat' }, h('span', {}, h('small', {}, label),
+      h('strong', {}, sum(money.filter((p) => p.currency === code).reduce((a, p) => a + left(p), 0), code)), h('small', {}, 'Received, after money given back')));
+    return [switchCard(),
+      check > 0 && h('p', { class: 'problem', role: 'alert' }, `${check === 1 ? 'One payment needs' : `${check} payments need`} your attention: paid twice, or the customer’s bank asks the money back. Choose “To check” above.`),
+      h('div', { class: 'stats' }, total('United Kingdom', 'GBP'), total('Ghana', 'GHS')),
+      h('div', { class: 'card flush' }, table([
+        ['Customer', (p) => h('span', {}, h('b', {}, p.customer || 'Customer'), h('small', {}, p.email))],
+        ['For', (p) => h('span', {}, p.what, h('small', {}, p.category))],
+        ['Amount', (p) => h('span', {}, h('b', {}, sum(p.amount, p.currency)), p.refunded > 0 && h('small', {}, `${sum(p.refunded, p.currency)} given back`)), 'nowrap'],
+        ['Paid with', (p) => p.method || (p.provider === 'stripe' ? 'Card' : '')],
+        ['Status', (p) => h('span', {}, state(p), (p.duplicate || p.disputed || p.test) && h('small', {}, [p.duplicate && 'Paid twice', p.disputed && 'Bank asks it back', p.test && 'Test'].filter(Boolean).join(' · ')))],
+        ['Date', (p) => when(p.paidAt ?? p.createdAt), 'nowrap'],
+      ], all.slice(0, shown), panel, q || currency || category || status !== 'real' ? 'No payments match.' : 'No payments yet.')),
+      all.length > shown && button('Show more', () => { shown += 50; redraw(); })];
+  });
+
+  function state(p) { const [text, tone] = STATUS[p.status] ?? ['Not paid', 'cancelled']; return badge(text, tone); }
+
+  function switchCard() {
+    const on = rows(settings).find((x) => x.id === 'main')?.GBP === true;
+    return h('section', { class: 'card' }, h('header', {}, h('h2', {}, 'Paying in the app'), badge(on ? 'UK is on' : 'UK is off', on ? 'complete' : 'cancelled')),
+      h('p', { class: 'text' }, on ? 'UK customers see “Pay now” in the app once their price is agreed in pounds.' : 'Customers do not see “Pay now”. Switch it on after Stripe is connected and tested.'),
+      h('div', { class: 'actions start' }, button(on ? 'Switch UK payments off' : 'Switch UK payments on', async () => {
+        if (await confirmBox(on ? 'Switch UK payments off?' : 'Switch UK payments on?', on ? 'Customers cannot start a new payment in the app. Payments already made stay.' : 'Every UK customer with an agreed price sees “Pay now” at once. Do this only when Stripe is connected and a test payment worked.', on ? 'Switch off' : 'Switch on', on)) {
+          act(() => api.write(['set', 'payment_settings/main', { GBP: !on }]), on ? 'UK payments are off' : 'UK payments are on');
+        }
+      })));
+  }
+
+  function panel(p) {
+    dialog(`Payment ${p.ref}`, (close) => [state(p),
+      p.test && h('p', { class: 'note' }, 'This was a test. No real money was taken.'),
+      p.duplicate && h('p', { class: 'problem', role: 'alert' }, 'This booking or order was already paid. Please give this one back.'),
+      p.disputed && h('p', { class: 'problem', role: 'alert' }, 'The customer’s bank asks this money back. Open Stripe to answer before the date it gives.'),
+      facts([['Customer', p.customer], ['For', p.what], ['Service', p.category], ...(p.parts?.length > 1 ? p.parts.map((x) => [x.name, sum(x.amount, p.currency)]) : []),
+        ['Amount', sum(p.amount, p.currency)], ['Given back', p.refunded > 0 && sum(p.refunded, p.currency)], ['Paid with', p.method], ['Paid on', when(p.paidAt)], ['Started', when(p.createdAt)], ['Receipt number', p.ref]]),
+      contact(p.email, '', `Your TEHCS payment ${p.ref}`),
+      h('div', { class: 'actions start' },
+        p.provider === 'stripe' && ['pending', 'paid', 'part_refunded'].includes(p.status) && button('Ask Stripe again', async () => {
+          if (await act(() => api.call('checkPayment', { paymentId: p.id }), 'Up to date')) close();
+        }),
+        p.provider === 'stripe' && real(p) && left(p) > 0 && button('Give money back', () => { close(); refundForm(p); }, { kind: 'danger' }),
+        p.provider === 'manual' && p.status === 'paid' && button('I gave the money back', async () => {
+          if (await confirmBox('Mark as given back?', `This only keeps the record. You give the ${sum(p.amount, p.currency)} to ${p.customer || 'the customer'} yourself.`, 'Mark as given back') && await act(() => undoPayment(api, p, 'refunded'), 'Saved')) close();
+        }),
+        p.provider === 'manual' && p.status === 'paid' && button('Entered by mistake', async () => {
+          if (await confirmBox('Was this a mistake?', 'The booking or order goes back to not paid.', 'Yes, a mistake') && await act(() => undoPayment(api, p, 'void'), 'Saved')) close();
+        }, { kind: 'danger' }))], { side: true });
+  }
+
+  function refundForm(p) {
+    dialog('Give money back', (close) => [
+      h('p', { class: 'note' }, `Stripe sends it to the customer’s card, usually within 5 to 10 days. At most ${sum(left(p), p.currency)}. This cannot be undone.`),
+      form([{ name: 'amount', label: `Amount (${p.currency === 'GBP' ? '£' : 'GH₵'})`, type: 'number', min: 0.01, step: '0.01', max: left(p) / 100, value: (left(p) / 100).toFixed(2), required: true, wide: true }], 'Give back', async (v) => {
+        const amount = Math.round(Number(v.amount) * 100);
+        if (!await confirmBox(`Give back ${sum(amount, p.currency)}?`, `${p.customer || 'The customer'} gets this on their card.`, 'Give back')) return;
+        await api.call('refundPayment', { paymentId: p.id, amount });
+        toast('The money is on its way back', 'good');
+        close();
+      })]);
+  }
+}

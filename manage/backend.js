@@ -13,6 +13,8 @@ import {
   getStorage, ref, uploadBytes, getDownloadURL, deleteObject,
 } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-storage.js';
 
+import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js';
+
 const fb = initializeApp({
   apiKey: 'AIzaSyBg_fCZkhkzNr41f6xespzlRucs6wVk9ck',
   authDomain: 'tehcs-675c6.firebaseapp.com',
@@ -24,6 +26,7 @@ const fb = initializeApp({
 const auth = getAuth(fb);
 const db = getFirestore(fb);
 const files = getStorage(fb);
+const server = getFunctions(fb);
 
 /** Turns database times into dates, also inside lists. */
 const dates = (v) => (v instanceof Timestamp ? v.toDate()
@@ -86,6 +89,16 @@ export const backend = {
     }
     for (const [, path, data] of make(found)) tx.update(doc(db, path), data);
   }),
+
+  /** Asks the server to do something, such as giving money back. */
+  async call(name, data) {
+    try { return (await httpsCallable(server, name, { timeout: 40000 })(data)).data; } catch (e) {
+      // Only these carry a sentence written for people.
+      if (['functions/failed-precondition', 'functions/invalid-argument', 'functions/aborted'].includes(e.code)) throw Object.assign(new Error(e.message), { friendly: true });
+      if (['functions/not-found', 'functions/internal'].includes(e.code)) throw Object.assign(new Error('Card payments did not answer. Check that Stripe is connected, then try again.'), { friendly: true });
+      throw e;
+    }
+  },
 
   /** Saves a photo and returns its web address. */
   async upload(folder, blob) {

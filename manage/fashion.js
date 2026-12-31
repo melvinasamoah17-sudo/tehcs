@@ -2,6 +2,7 @@
 // lib/services/fashion_service.dart in the mobile app: keep the two in step.
 import { h, button, empty, badge, dialog, confirmBox, form, friendly, table, toast, when } from './ui.js';
 import { shrink } from './store.js';
+import { isPaid, payText, recordForm, undoPayment } from './payments.js';
 
 export const FASHION_CATEGORIES = [
   "Women's Fashion", "Men's Fashion", "Children's Fashion",
@@ -166,7 +167,7 @@ export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, search
         h('ul', { class: 'people' }, o.items.map((i) => h('li', {}, photo(i.image) && h('img', { class: 'thumb', src: i.image, alt: '' }),
           h('span', {}, h('b', {}, i.name), h('small', {}, [looks(i), `${i.qty} × ${cash(i.price, o.currency)}`].filter(Boolean).join(' · '))), h('b', {}, cash(i.price * i.qty, o.currency))))),
         facts([['Items', cash(o.itemsTotal, o.currency)], ['Agreed price', price(o) !== o.itemsTotal && cash(price(o), o.currency)], ['Delivery', o.delivery && (o.deliveryFee == null ? 'To be agreed' : cash(o.deliveryFee, o.currency))], ['Total', cash(total(o), o.currency)],
-          ['Paying by', o.payment], ['Payment', o.paid ? 'Received' : 'Not received yet'], ['How to pay', o.payInfo || details()[`${o.currency} ${o.payment}`]], ['Money to the seller', o.vendorId && o.paid && (o.sellerPaid ? 'Paid by TEHCS' : 'Still with TEHCS')], ['Customer', o.customerName], ['Phone', o.phone], ['Email', o.customerEmail],
+          ['Paying by', o.payment], ['Payment', payText(o.payState) || (o.paid ? 'Received' : 'Not received yet')], ['How to pay', o.payInfo || details()[`${o.currency} ${o.payment}`]], ['Money to the seller', o.vendorId && o.paid && (o.sellerPaid ? 'Paid by TEHCS' : 'Still with TEHCS')], ['Customer', o.customerName], ['Phone', o.phone], ['Email', o.customerEmail],
           [o.delivery ? 'Address' : 'Collection', o.delivery ? o.address : 'The customer collects'], ['Note', o.note], ['Sold by', o.vendorName],
           ...o.history.map((x) => [stepName(x.status, o), when(x.at)])]),
         contact(o.customerEmail, o.phone, `Your TEHCS fashion order ${o.ref}`, agreedText(o), o.currency === 'GBP'),
@@ -174,8 +175,12 @@ export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, search
           isOpen(o) && next && !waiting(o) && button(o.status === 'placed' ? 'Confirm this order' : `Mark as ${stepName(next, o).toLowerCase()}`, () => {
             if (o.status === 'placed') { close(); confirmForm(o); } else move(next, 'Order updated');
           }, { kind: 'primary' }),
-          isOpen(o) && o.status !== 'placed' && button('Change price, delivery or payment', () => { close(); confirmForm(o); }),
-          button(o.paid ? 'Mark as not paid' : 'Mark as paid', async () => { if (await act(() => api.write(['update', `fashion_orders/${o.id}`, { paid: !o.paid, updatedAt: api.now() }]), o.paid ? 'Marked as not paid' : 'Marked as paid')) close(); }),
+          isOpen(o) && o.status !== 'placed' && !isPaid(o.payState) && button('Change price, delivery or payment', () => { close(); confirmForm(o); }),
+          !o.paid && button('Mark as paid', () => { close(); recordForm(api, 'fashion', o, { amount: Math.round(total(o) * 100), currency: o.currency }); }),
+          o.paid && o.payState?.by !== 'stripe' && button('Mark as not paid', async () => {
+            const undo = () => (o.payState ? undoPayment(api, { ...o.payState, kind: 'fashion', recordId: o.id }, 'void') : api.write(['update', `fashion_orders/${o.id}`, { paid: false, updatedAt: api.now() }]));
+            if (await act(undo, 'Marked as not paid')) close();
+          }),
           (owed(o) || o.sellerPaid) && button(o.sellerPaid ? 'Seller is not paid yet' : 'I have paid the seller', async () => { if (await act(() => api.write(['update', `fashion_orders/${o.id}`, { sellerPaid: !o.sellerPaid, updatedAt: api.now() }]), 'Saved')) close(); }),
           button('Message customer', () => { close(); openChat(o.uid, o.customerName, o.customerEmail); }),
           isOpen(o) && button('Cancel order', async () => {
