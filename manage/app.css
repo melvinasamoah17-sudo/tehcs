@@ -139,7 +139,7 @@ dialog.side { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(4
   .chat { grid-template-columns: 1fr; } .chat .chat-thread, .chat.open .chat-list { display: none; } .chat.open .chat-thread { display: flex; } .chat-back { display: grid; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-.with-button { display: flex; gap: 8px; } .with-button input { flex: 1; min-width: 0; }
+.with-button { display: flex; gap: 8px; } .with-button input { flex: 1; min-width: 0; } .with-button select { width: auto; }
 
 /* Fashion */
 .thumb { width: 48px; height: 56px; object-fit: cover; border-radius: 8px; flex: none; }

@@ -265,9 +265,21 @@ const assignment = (uid) => {
   return x && { assignedStaffId: uid, assignedStaffName: x.name ?? '', acceptedAt: api.now(), status: 'active' };
 };
 
-/** '80' could be pounds or cedis, and then the customer cannot pay it in the app. */
-const noCurrency = (text) => /^[\d.,\s]+$/.test(text ?? '');
-const CURRENCY_HINT = 'Please add the currency: £80 for the UK or GH₵ 80 for Ghana.';
+const CURRENCIES = [['GBP', 'Pounds (£)'], ['GHS', 'Cedis (GH₵)']];
+const priceText = (amount, currency) => {
+  const n = Number(amount);
+  return !n ? '' : `${currency === 'GBP' ? '£' : 'GH₵ '}${Number.isInteger(n) ? n : n.toFixed(2)}`;
+};
+/** The price saved before, or the customer's own country. */
+function currencyFor(b) {
+  const country = rows('clients').find((c) => c.id === b?.uid)?.country;
+  return parsePrice(b?.agreedPrice)?.currency ?? (country === 'GB' || (country !== 'GH' && /^(\+|00)?44/.test((b?.phone ?? '').replace(/\s/g, ''))) ? 'GBP' : 'GHS');
+}
+/** The number in a saved price; also an old '80' without a currency. */
+const amountOf = (text) => {
+  const p = parsePrice(text) ?? parsePrice(`£${text}`);
+  return p ? p.amount / 100 : '';
+};
 
 function bookingPanel(b) {
   const setStatus = async (status, close) => {
@@ -285,11 +297,11 @@ function bookingPanel(b) {
       if (data && await act(() => api.write(['update', `bookings/${b.id}`, data]), `Assigned to ${data.assignedStaffName}`)) close();
     } }, staffOptions(b).map(([v, t, off]) => h('option', { value: v, disabled: off, selected: v === (b.assignedStaffId ?? '') }, t)));
     const customer = b.uid && rows('clients').find((c) => c.id === b.uid);
-    const price = h('input', { id: 'price', value: b.agreedPrice ?? '', maxlength: 30, placeholder: 'For example GH₵ 80 or £25', autocomplete: 'off' });
+    const price = h('input', { id: 'price', type: 'number', min: 0.01, max: 1000000, step: '0.01', value: amountOf(b.agreedPrice), placeholder: 'Amount', autocomplete: 'off' });
+    const currency = pick('Currency', CURRENCIES, () => {}, currencyFor(b));
     const savePrice = async (e) => {
       e.preventDefault();
-      const agreedPrice = price.value.trim();
-      if (noCurrency(agreedPrice)) { toast(CURRENCY_HINT, 'bad'); price.focus(); return; }
+      const agreedPrice = priceText(price.value, currency.value);
       if (await act(() => api.write(['update', `bookings/${b.id}`, { agreedPrice }]), agreedPrice ? 'Price saved' : 'Price removed')) close();
     };
     return [statusBadge(b.status), facts([
@@ -298,8 +310,8 @@ function bookingPanel(b) {
     mapLinks(b), listPhotos(b),
     contact(b.clientEmail, b.phone, `Your TEHCS booking: ${b.service ?? ''}`, b.agreedPrice ? `Hello ${b.clientName}, this is TEHCS. The agreed price for ${b.service} on ${b.date} is ${b.agreedPrice}. Thank you.` : '', b.agreedPrice ? b.agreedPrice.includes('£') : null),
     isPaid(b.payState) ? null : h('form', { class: 'field', onsubmit: savePrice }, h('label', { for: 'price' }, 'Agreed price'),
-      h('div', { class: 'with-button' }, price, h('button', { type: 'submit', class: 'btn' }, 'Save price')),
-      h('small', {}, 'Agree it with the customer first. Type one amount with its currency, such as £25, so they can also pay it in the app. Once it is saved, open the booking again to text it to them.')),
+      h('div', { class: 'with-button' }, currency, price, h('button', { type: 'submit', class: 'btn' }, 'Save price')),
+      h('small', {}, 'Agree it with the customer first. Choose the currency and type the amount. Once it is saved, open the booking again to text it to them.')),
     h('div', { class: 'field' }, h('label', { for: 'assign' }, 'Staff member'), assign, h('small', {}, 'Choosing someone makes the booking active and shows it in their jobs.')),
     h('div', { class: 'field' }, h('span', { class: 'label' }, 'Change status'), h('div', { class: 'actions start' },
       Object.entries(STATUS).filter(([k]) => k !== (b.status || 'pending')).map(([k, [t]]) => button(t, () => setStatus(k, close))))),
@@ -331,10 +343,12 @@ function bookingForm(b) {
       { name: 'time', label: 'Time', value: b?.time, placeholder: 'For example 10:30 AM', maxlength: 30 },
       !b && { name: 'staff', label: 'Staff member', options: staffOptions(), hint: 'Leave unassigned to offer it to staff in this category.' },
       { name: 'address', label: 'Address', value: b?.address, required: true, wide: true, maxlength: 600, hint: 'For a delivery or journey, give both the pickup and the destination.' },
-      !isPaid(b?.payState) && { name: 'agreedPrice', label: 'Agreed price', value: b?.agreedPrice, placeholder: 'For example GH₵ 80 or £25', maxlength: 30 },
+      !isPaid(b?.payState) && { name: 'currency', label: 'Currency', options: CURRENCIES, value: currencyFor(b), required: true },
+      !isPaid(b?.payState) && { name: 'price', label: 'Agreed price', type: 'number', min: 0.01, max: 1000000, step: '0.01', value: amountOf(b?.agreedPrice), hint: 'Leave empty if it is not agreed yet.' },
       { name: 'notes', label: 'Notes', type: 'textarea', value: b?.notes, wide: true, maxlength: 2000 },
-    ].filter(Boolean), b ? 'Save changes' : 'Add booking', async ({ uid, staff, ...v }) => {
-      if (noCurrency(v.agreedPrice)) throw friendly(CURRENCY_HINT);
+    ].filter(Boolean), b ? 'Save changes' : 'Add booking', async ({ uid, staff, price, currency, ...v }) => {
+      // An old price in words stays, unless an amount is typed.
+      if (currency && (price || amountOf(b?.agreedPrice) !== '')) v.agreedPrice = priceText(price, currency);
       const [y, m, d] = v.date.split('-');
       v.date = `${d}/${m}/${y}`;
       v.time ||= 'Flexible';
@@ -348,6 +362,7 @@ function bookingForm(b) {
     el.elements.uid?.addEventListener('change', (e) => {
       const c = customers.find((x) => x.id === e.target.value);
       if (c) for (const [k, val] of [['clientName', c.name], ['phone', c.phone], ['clientEmail', c.email], ['address', c.address]]) el.elements[k].value = val ?? '';
+      if (c) el.elements.currency.value = currencyFor({ uid: c.id, phone: c.phone });
     });
     return el;
   });
