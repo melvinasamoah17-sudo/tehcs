@@ -265,6 +265,10 @@ const assignment = (uid) => {
   return x && { assignedStaffId: uid, assignedStaffName: x.name ?? '', acceptedAt: api.now(), status: 'active' };
 };
 
+/** '80' could be pounds or cedis, and then the customer cannot pay it in the app. */
+const noCurrency = (text) => /^[\d.,\s]+$/.test(text ?? '');
+const CURRENCY_HINT = 'Please add the currency: £80 for the UK or GH₵ 80 for Ghana.';
+
 function bookingPanel(b) {
   const setStatus = async (status, close) => {
     const data = { status };
@@ -285,6 +289,7 @@ function bookingPanel(b) {
     const savePrice = async (e) => {
       e.preventDefault();
       const agreedPrice = price.value.trim();
+      if (noCurrency(agreedPrice)) { toast(CURRENCY_HINT, 'bad'); price.focus(); return; }
       if (await act(() => api.write(['update', `bookings/${b.id}`, { agreedPrice }]), agreedPrice ? 'Price saved' : 'Price removed')) close();
     };
     return [statusBadge(b.status), facts([
@@ -329,6 +334,7 @@ function bookingForm(b) {
       !isPaid(b?.payState) && { name: 'agreedPrice', label: 'Agreed price', value: b?.agreedPrice, placeholder: 'For example GH₵ 80 or £25', maxlength: 30 },
       { name: 'notes', label: 'Notes', type: 'textarea', value: b?.notes, wide: true, maxlength: 2000 },
     ].filter(Boolean), b ? 'Save changes' : 'Add booking', async ({ uid, staff, ...v }) => {
+      if (noCurrency(v.agreedPrice)) throw friendly(CURRENCY_HINT);
       const [y, m, d] = v.date.split('-');
       v.date = `${d}/${m}/${y}`;
       v.time ||= 'Flexible';
