@@ -1,8 +1,9 @@
-// TEHCS Fashion & Style: orders, products and sellers. Same data and rules as
+// TEHCS Fashion & Style: orders, products and sellers. Orders from the
+// Twitchempire Store in the app are here too. Same data and rules as
 // lib/services/fashion_service.dart in the mobile app: keep the two in step.
 import { h, button, empty, badge, dialog, confirmBox, form, friendly, table, toast, when } from './ui.js';
-import { shrink } from './store.js';
-import { isPaid, payText, recordForm, undoPayment } from './payments.js';
+import { shrink, store } from './store.js';
+import { isPaid, payText, recordForm, undoPayment, PAY_ONLINE, PAY_ONLINE_HOW, fromStore } from './payments.js';
 
 export const FASHION_CATEGORIES = [
   "Women's Fashion", "Men's Fashion", "Children's Fashion",
@@ -34,7 +35,7 @@ const stock = (p) => p.variants.reduce((a, v) => a + (v.qty ?? 0), 0);
 /** Moves an order on, or cancels it. Confirming takes the items out of stock;
  *  cancelling after that puts them back. All of it happens, or none of it. */
 export async function setOrderStatus(api, order, status, extra = {}) {
-  const ids = [...new Set(order.items.map((i) => i.productId))];
+  const ids = fromStore(order) ? [] : [...new Set(order.items.map((i) => i.productId))];
   await api.transact([`fashion_orders/${order.id}`, ...ids.map((id) => `fashion_products/${id}`)], ([now, ...found]) => {
     if (!now) throw friendly('This order no longer exists.');
     if (now.status !== order.status) throw friendly('This order has just changed. Please look at it again.');
@@ -42,7 +43,8 @@ export async function setOrderStatus(api, order, status, extra = {}) {
     if (now.vendorId && !now.paid && !['confirmed', 'cancelled'].includes(status)) throw friendly('Mark this order as paid first. The seller must not send it before TEHCS has the money.');
     const ops = [];
     const take = status === 'confirmed';
-    if (take || (status === 'cancelled' && now.history.some((x) => x.status === 'confirmed'))) {
+    // The store counts its own stock.
+    if (!fromStore(now) && (take || (status === 'cancelled' && now.history.some((x) => x.status === 'confirmed')))) {
       const products = new Map(found.filter((p) => p && p.vendorId === now.vendorId).map((p) => [p.id, p.variants.map((v) => ({ ...v }))]));
       for (const item of now.items) {
         const name = [item.name, looks(item)].filter(Boolean).join(', ');
@@ -77,6 +79,23 @@ function warnings(o, products) {
   return out;
 }
 
+/** The same for the store, which is a separate database. */
+async function storeWarnings(o) {
+  let products;
+  try { products = await store.load(); } catch { return ['The store prices could not be checked just now.']; }
+  const out = [];
+  for (const i of o.items) {
+    const p = products.find((x) => x.id === i.productId);
+    const now = o.currency === 'GBP' ? p?.price_gbp : p?.price_ghs;
+    if (!p) { out.push(`${i.name} is no longer in the store.`); continue; }
+    if (!(now > 0) || Math.abs(now - i.price) > .001) out.push(`${i.name} is ${cash(i.price, o.currency)} in this order, but ${now > 0 ? `costs ${cash(now, o.currency)}` : 'has no price'} in the store.`);
+    if (p.stock != null && p.stock < i.qty) out.push(`Only ${Math.max(0, p.stock)} left of ${i.name}.`);
+  }
+  const sum = o.items.reduce((a, i) => a + i.price * i.qty, 0);
+  if (Math.abs(sum - o.itemsTotal) > .01) out.push(`The items add up to ${cash(sum, o.currency)}, not ${cash(o.itemsTotal, o.currency)}.`);
+  return out;
+}
+
 /** What staff call or text to the customer once everything is agreed. */
 const agreedText = (o) => (o.status === 'placed' ? `Hello ${o.customerName}, this is TEHCS about your order ${o.ref}.` : [
   `Hello ${o.customerName}, this is TEHCS about your order ${o.ref}.`, `Items: ${cash(price(o), o.currency)}`,
@@ -96,7 +115,7 @@ export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, search
   const choose = (label, options) => pick(label, options, (v) => { filter = v; redraw(); }, filter);
 
   if (tab === 'orders') {
-    page('Fashion & Style', 'Orders from the fashion shop', [links, search('Search orders'), choose('Show', [['open', 'To do'], ['', 'All orders'], ['owed', 'Owed to sellers']]), button('How customers pay', payForm)], () => ready('fashion_orders') ?? [owedSums(), h('div', { class: 'card flush' }, table([
+    page('Fashion & Style', 'Orders from the fashion shop and the store in the app', [links, search('Search orders'), choose('Show', [['open', 'To do'], ['', 'All orders'], ['owed', 'Owed to sellers']]), button('How customers pay', payForm)], () => ready('fashion_orders') ?? [owedSums(), h('div', { class: 'card flush' }, table([
       ['Order', (o) => h('b', {}, o.ref), 'nowrap'], ['Customer', (o) => h('span', {}, h('b', {}, o.customerName), h('small', {}, o.phone))],
       ['Items', (o) => h('span', { class: 'clip' }, o.items.map((i) => `${i.qty} × ${i.name}`).join(', '))], ['Seller', (o) => o.vendorName],
       ['Total', (o) => h('span', {}, h('b', {}, cash(total(o), o.currency)), h('small', {}, o.paid ? 'Paid' : 'Not paid')), 'nowrap'],
@@ -157,25 +176,26 @@ export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, search
       })]);
   }
 
-  function orderPanel(o) {
+  async function orderPanel(o) {
+    const shopOdd = o.status === 'placed' && fromStore(o) ? await storeWarnings(o) : [];
     dialog(`Order ${o.ref}`, (close) => {
       const next = nextStep(o);
       const move = async (status, done) => { if (await act(() => setOrderStatus(api, o, status), done)) close(); };
-      const odd = o.status === 'placed' && rows(products).length ? warnings(o, rows(products)) : [];
+      const odd = fromStore(o) ? shopOdd : o.status === 'placed' && rows(products).length ? warnings(o, rows(products)) : [];
       return [badge(stepName(o.status, o), tone(o.status)),
         odd.length > 0 && h('div', { class: 'problem', role: 'alert' }, h('b', {}, 'Check before you confirm'), odd.map((w) => h('p', {}, w))),
         h('ul', { class: 'people' }, o.items.map((i) => h('li', {}, photo(i.image) && h('img', { class: 'thumb', src: i.image, alt: '' }),
           h('span', {}, h('b', {}, i.name), h('small', {}, [looks(i), `${i.qty} × ${cash(i.price, o.currency)}`].filter(Boolean).join(' · '))), h('b', {}, cash(i.price * i.qty, o.currency))))),
         facts([['Items', cash(o.itemsTotal, o.currency)], ['Agreed price', price(o) !== o.itemsTotal && cash(price(o), o.currency)], ['Delivery', o.delivery && (o.deliveryFee == null ? 'To be agreed' : cash(o.deliveryFee, o.currency))], ['Total', cash(total(o), o.currency)],
-          ['Paying by', o.payment], ['Payment', payText(o.payState) || (o.paid ? 'Received' : 'Not received yet')], ['How to pay', o.payInfo || details()[`${o.currency} ${o.payment}`]], ['Money to the seller', o.vendorId && o.paid && (o.sellerPaid ? 'Paid by TEHCS' : 'Still with TEHCS')], ['Customer', o.customerName], ['Phone', o.phone], ['Email', o.customerEmail],
+          ['Paying by', o.payment], ['Payment', payText(o.payState) || (o.paid ? 'Received' : 'Not received yet')], ['How to pay', o.payInfo || (o.payment === PAY_ONLINE ? PAY_ONLINE_HOW : details()[`${o.currency} ${o.payment}`])], ['Money to the seller', o.vendorId && o.paid && (o.sellerPaid ? 'Paid by TEHCS' : 'Still with TEHCS')], ['Customer', o.customerName], ['Phone', o.phone], ['Email', o.customerEmail],
           [o.delivery ? 'Address' : 'Collection', o.delivery ? o.address : 'The customer collects'], ['Note', o.note], ['Sold by', o.vendorName],
           ...o.history.map((x) => [stepName(x.status, o), when(x.at)])]),
-        contact(o.customerEmail, o.phone, `Your TEHCS fashion order ${o.ref}`, agreedText(o), o.currency === 'GBP'),
+        contact(o.customerEmail, o.phone, `Your TEHCS order ${o.ref}`, agreedText(o), o.currency === 'GBP'),
         h('div', { class: 'actions start' },
           isOpen(o) && next && !waiting(o) && button(o.status === 'placed' ? 'Confirm this order' : `Mark as ${stepName(next, o).toLowerCase()}`, () => {
             if (o.status === 'placed') { close(); confirmForm(o); } else move(next, 'Order updated');
           }, { kind: 'primary' }),
-          isOpen(o) && o.status !== 'placed' && !isPaid(o.payState) && button('Change price, delivery or payment', () => { close(); confirmForm(o); }),
+          isOpen(o) && o.status !== 'placed' && !isPaid(o.payState) && o.payState?.status !== 'processing' && button('Change price, delivery or payment', () => { close(); confirmForm(o); }),
           !o.paid && button('Mark as paid', () => { close(); recordForm(api, 'fashion', o, { amount: Math.round(total(o) * 100), currency: o.currency }); }),
           o.paid && o.payState?.by !== 'stripe' && button('Mark as not paid', async () => {
             const undo = () => (o.payState ? undoPayment(api, { ...o.payState, kind: 'fashion', recordId: o.id }, 'void') : api.write(['update', `fashion_orders/${o.id}`, { paid: false, updatedAt: api.now() }]));
@@ -184,14 +204,14 @@ export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, search
           (owed(o) || o.sellerPaid) && button(o.sellerPaid ? 'Seller is not paid yet' : 'I have paid the seller', async () => { if (await act(() => api.write(['update', `fashion_orders/${o.id}`, { sellerPaid: !o.sellerPaid, updatedAt: api.now() }]), 'Saved')) close(); }),
           button('Message customer', () => { close(); openChat(o.uid, o.customerName, o.customerEmail); }),
           isOpen(o) && button('Cancel order', async () => {
-            if (await confirmBox('Cancel this order?', `The customer will see that order ${o.ref} is cancelled.${o.status === 'placed' ? '' : ' The items go back into stock.'}${o.paid ? ' It is marked as paid, so remember to give the money back.' : ''}`, 'Cancel order')) move('cancelled', 'Order cancelled');
+            if (await confirmBox('Cancel this order?', `The customer will see that order ${o.ref} is cancelled.${o.status === 'placed' || fromStore(o) ? '' : ' The items go back into stock.'}${o.paid ? ' It is marked as paid, so remember to give the money back.' : ''}`, 'Cancel order')) move('cancelled', 'Order cancelled');
           }, { kind: 'danger' }))];
     }, { side: true });
   }
 
   function confirmForm(o) {
     const byCash = o.payment.startsWith('Cash');
-    const last = o.payInfo || details()[`${o.currency} ${o.payment}`];
+    const last = o.payInfo || (o.payment === PAY_ONLINE ? PAY_ONLINE_HOW : details()[`${o.currency} ${o.payment}`]);
     const isNew = o.status === 'placed';
     dialog(isNew ? `Confirm order ${o.ref}` : `Order ${o.ref}`, (close) => [h('p', { class: 'note' }, `Agree everything with ${o.customerName} by phone or in person first. They would like to pay by ${o.payment}.`), form([
       { name: 'price', label: `Agreed price for the items (${o.currency === 'GBP' ? '£' : 'GH₵'})`, type: 'number', min: 0.01, step: '0.01', value: price(o), required: true, wide: true },
@@ -201,10 +221,10 @@ export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, search
       const agreed = { payInfo: v.payInfo, agreedPrice: Number(v.price), ...(o.delivery && { deliveryFee: Number(v.fee) }) };
       if (isNew) await setOrderStatus(api, o, 'confirmed', agreed);
       else await api.write(['update', `fashion_orders/${o.id}`, { ...agreed, updatedAt: api.now() }]);
-      toast(isNew ? 'Order confirmed' : 'Saved', 'good');
+      toast(!isNew ? 'Saved' : fromStore(o) ? 'Order confirmed. Remember to lower the stock in the store.' : 'Order confirmed', 'good');
       close();
       const now = { ...o, ...agreed, status: isNew ? 'confirmed' : o.status };
-      dialog(`Tell ${o.customerName}`, () => [h('p', { class: 'text card' }, agreedText(now)), contact(o.customerEmail, o.phone, `Your TEHCS fashion order ${o.ref}`, agreedText(now), o.currency === 'GBP')]);
+      dialog(`Tell ${o.customerName}`, () => [h('p', { class: 'text card' }, agreedText(now)), contact(o.customerEmail, o.phone, `Your TEHCS order ${o.ref}`, agreedText(now), o.currency === 'GBP')]);
     })]);
   }
 

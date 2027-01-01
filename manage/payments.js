@@ -7,11 +7,17 @@ const PLACES = { booking: 'bookings', fashion: 'fashion_orders' };
 const WAYS = ['Cash', 'Bank transfer', 'MTN MoMo', 'Telecel Cash', 'AirtelTigo Money', 'Card machine'];
 const STATUS = {
   paid: ['Paid', 'complete'], part_refunded: ['Partly given back', 'active'], refunded: ['Given back', 'cancelled'],
-  pending: ['Waiting', 'pending'], expired: ['Not paid', 'cancelled'], void: ['Mistake', 'cancelled'],
+  pending: ['Waiting', 'pending'], processing: ['On its way', 'pending'], expired: ['Not paid', 'cancelled'], void: ['Mistake', 'cancelled'],
 };
+// The choice at checkout for paying on Stripe's page; same words as in the app.
+export const PAY_ONLINE = 'Pay online (card and more)';
+export const PAY_ONLINE_HOW = 'Open this order in the TEHCS app and tap Pay now.';
+// Store orders are kept with the fashion orders; the seller's name tells them apart.
+export const STORE = 'Twitchempire Store';
+export const fromStore = (o) => !o.vendorId && o.vendorName === STORE;
 export const sum = (n, currency) => `${currency === 'GBP' ? '£' : 'GH₵ '}${(n / 100).toFixed(2)}`;
 export const isPaid = (state) => ['paid', 'part_refunded'].includes(state?.status);
-export const payText = (state) => (!state ? '' : `${STATUS[state.status]?.[0] ?? 'Not paid'}: ${sum(state.amount, state.currency)}${state.refunded ? `, ${sum(state.refunded, state.currency)} given back` : ''}${state.by === 'manual' ? ' (by hand)' : ' (card)'}${state.test ? ' TEST' : ''}`);
+export const payText = (state) => (!state ? '' : `${STATUS[state.status]?.[0] ?? 'Not paid'}: ${sum(state.amount, state.currency)}${state.refunded ? `, ${sum(state.refunded, state.currency)} given back` : ''}${state.by === 'manual' ? ' (by hand)' : ' (online)'}${state.test ? ' TEST' : ''}`);
 const real = (p) => ['paid', 'part_refunded', 'refunded'].includes(p.status);
 const left = (p) => p.amount - (p.refunded ?? 0);
 
@@ -31,8 +37,8 @@ export function recordPayment(api, kind, r, { amount, currency, method }) {
     ['set', `payments/${id}`, {
       ...short, provider: 'manual', method, kind, recordId: r.id, ref: id.slice(0, 8).toUpperCase(),
       uid: r.uid ?? '', customer: r.clientName ?? r.customerName ?? '', email: r.clientEmail ?? r.customerEmail ?? '',
-      what: kind === 'booking' ? r.service ?? 'Booking' : `Fashion order ${r.ref}`,
-      category: kind === 'booking' ? r.category ?? '' : 'Fashion & Style', parts: [], createdAt: api.now(), paidAt: api.now(),
+      what: kind === 'booking' ? r.service ?? 'Booking' : `${fromStore(r) ? 'Store' : 'Fashion'} order ${r.ref}`,
+      category: kind === 'booking' ? r.category ?? '' : fromStore(r) ? STORE : 'Fashion & Style', parts: [], createdAt: api.now(), paidAt: api.now(),
     }],
     ['update', `${PLACES[kind]}/${r.id}`, { payState: { ...short, id, by: 'manual' }, ...(kind === 'fashion' && { paid: true, updatedAt: api.now() }) }],
   );
@@ -56,7 +62,7 @@ export function recordForm(api, kind, r, due) {
     form([
       { name: 'amount', label: 'Amount', type: 'number', min: 0.01, step: '0.01', value: due ? (due.amount / 100).toFixed(2) : '', required: true },
       { name: 'currency', label: 'Currency', options: [['GBP', '£ (UK)'], ['GHS', 'GH₵ (Ghana)']], value: due?.currency ?? 'GHS', required: true },
-      { name: 'method', label: 'Paid with', options: [...new Set([...WAYS, r.payment].filter(Boolean))], value: r.payment ?? WAYS[0], required: true, wide: true },
+      { name: 'method', label: 'Paid with', options: [...new Set([...WAYS, r.payment !== PAY_ONLINE && r.payment].filter(Boolean))], value: r.payment && r.payment !== PAY_ONLINE ? r.payment : WAYS[0], required: true, wide: true },
     ], 'Save payment', async (v) => {
       await recordPayment(api, kind, r, { ...v, amount: Math.round(Number(v.amount) * 100) });
       toast('Payment saved', 'good');
@@ -71,7 +77,7 @@ export function paymentsPage({ api, page, act, rows, ready, pageFeed, searchBox,
   const list = () => rows('payments').filter((p) => (status === 'real' ? real(p) : status === 'check' ? p.duplicate || p.disputed : !status || p.status === status)
     && (!currency || p.currency === currency) && (!category || p.category === category) && has(q, p.customer, p.email, p.what, p.ref));
 
-  page('Payments', 'Money from customers, by card or by hand', [
+  page('Payments', 'Money from customers, paid online or by hand', [
     searchBox('Search name, service or receipt number', change((v) => { q = v; })),
     pick('Status', [['real', 'All payments'], ['', 'Also unfinished tries'], ['check', 'To check'], ...Object.entries(STATUS).map(([k, [t]]) => [k, t])], change((v) => { status = v; }), status),
     pick('Country', [['', 'Both countries'], ['GBP', 'UK (£)'], ['GHS', 'Ghana (GH₵)']], change((v) => { currency = v; })),
@@ -91,7 +97,7 @@ export function paymentsPage({ api, page, act, rows, ready, pageFeed, searchBox,
         ['Customer', (p) => h('span', {}, h('b', {}, p.customer || 'Customer'), h('small', {}, p.email))],
         ['For', (p) => h('span', {}, p.what, h('small', {}, p.category))],
         ['Amount', (p) => h('span', {}, h('b', {}, sum(p.amount, p.currency)), p.refunded > 0 && h('small', {}, `${sum(p.refunded, p.currency)} given back`)), 'nowrap'],
-        ['Paid with', (p) => p.method || (p.provider === 'stripe' ? 'Card' : '')],
+        ['Paid with', (p) => p.method || (p.provider === 'stripe' ? 'Online' : '')],
         ['Status', (p) => h('span', {}, state(p), (p.duplicate || p.disputed || p.test) && h('small', {}, [p.duplicate && 'Paid twice', p.disputed && 'Bank asks it back', p.test && 'Test'].filter(Boolean).join(' · ')))],
         ['Date', (p) => when(p.paidAt ?? p.createdAt), 'nowrap'],
       ], all.slice(0, shown), panel, q || currency || category || status !== 'real' ? 'No payments match.' : 'No payments yet.')),
@@ -103,7 +109,7 @@ export function paymentsPage({ api, page, act, rows, ready, pageFeed, searchBox,
   function switchCard() {
     const on = rows(settings).find((x) => x.id === 'main')?.GBP === true;
     return h('section', { class: 'card' }, h('header', {}, h('h2', {}, 'Paying in the app'), badge(on ? 'UK is on' : 'UK is off', on ? 'complete' : 'cancelled')),
-      h('p', { class: 'text' }, on ? 'UK customers see “Pay now” in the app once their price is agreed in pounds.' : 'Customers do not see “Pay now”. Switch it on after Stripe is connected and tested.'),
+      h('p', { class: 'text' }, on ? 'UK customers see “Pay now” in the app once their booking price is agreed in pounds, or their shop order is confirmed. Which ways to pay they can choose is set in Stripe, under Payment methods.' : 'Customers do not see “Pay now”. Switch it on after Stripe is connected and tested.'),
       h('div', { class: 'actions start' }, button(on ? 'Switch UK payments off' : 'Switch UK payments on', async () => {
         if (await confirmBox(on ? 'Switch UK payments off?' : 'Switch UK payments on?', on ? 'Customers cannot start a new payment in the app. Payments already made stay.' : 'Every UK customer with an agreed price sees “Pay now” at once. Do this only when Stripe is connected and a test payment worked.', on ? 'Switch off' : 'Switch on', on)) {
           act(() => api.write(['set', 'payment_settings/main', { GBP: !on }]), on ? 'UK payments are off' : 'UK payments are on');
@@ -120,7 +126,7 @@ export function paymentsPage({ api, page, act, rows, ready, pageFeed, searchBox,
         ['Amount', sum(p.amount, p.currency)], ['Given back', p.refunded > 0 && sum(p.refunded, p.currency)], ['Paid with', p.method], ['Paid on', when(p.paidAt)], ['Started', when(p.createdAt)], ['Receipt number', p.ref]]),
       contact(p.email, '', `Your TEHCS payment ${p.ref}`),
       h('div', { class: 'actions start' },
-        p.provider === 'stripe' && ['pending', 'paid', 'part_refunded'].includes(p.status) && button('Ask Stripe again', async () => {
+        p.provider === 'stripe' && ['pending', 'processing', 'paid', 'part_refunded'].includes(p.status) && button('Ask Stripe again', async () => {
           if (await act(() => api.call('checkPayment', { paymentId: p.id }), 'Up to date')) close();
         }),
         p.provider === 'stripe' && real(p) && left(p) > 0 && button('Give money back', () => { close(); refundForm(p); }, { kind: 'danger' }),
@@ -134,10 +140,10 @@ export function paymentsPage({ api, page, act, rows, ready, pageFeed, searchBox,
 
   function refundForm(p) {
     dialog('Give money back', (close) => [
-      h('p', { class: 'note' }, `Stripe sends it to the customer’s card, usually within 5 to 10 days. At most ${sum(left(p), p.currency)}. This cannot be undone.`),
+      h('p', { class: 'note' }, `Stripe sends it back the way the customer paid, usually within 5 to 10 days. At most ${sum(left(p), p.currency)}. This cannot be undone.`),
       form([{ name: 'amount', label: `Amount (${p.currency === 'GBP' ? '£' : 'GH₵'})`, type: 'number', min: 0.01, step: '0.01', max: left(p) / 100, value: (left(p) / 100).toFixed(2), required: true, wide: true }], 'Give back', async (v) => {
         const amount = Math.round(Number(v.amount) * 100);
-        if (!await confirmBox(`Give back ${sum(amount, p.currency)}?`, `${p.customer || 'The customer'} gets this on their card.`, 'Give back')) return;
+        if (!await confirmBox(`Give back ${sum(amount, p.currency)}?`, `${p.customer || 'The customer'} gets this back the way they paid.`, 'Give back')) return;
         await api.call('refundPayment', { paymentId: p.id, amount });
         toast('The money is on its way back', 'good');
         close();

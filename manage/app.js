@@ -4,7 +4,7 @@ import {
 } from './ui.js';
 import { store } from './store.js';
 import { fashionPage } from './fashion.js';
-import { paymentsPage, recordForm, parsePrice, isPaid, payText } from './payments.js';
+import { paymentsPage, recordForm, parsePrice, isPaid, payText, fromStore } from './payments.js';
 
 const ADMIN = 'twitchempireinfo@gmail.com'; // also enforced by the database rules
 const IDLE_MINUTES = 30;
@@ -40,7 +40,7 @@ const NEWS = {
   bookings: (r) => r.createdBy !== 'admin' && `New booking: ${r.service || 'service'} for ${r.clientName || 'a customer'}`,
   chats: (r) => r.from === 'client' && `New message from ${r.name || 'a customer'}`,
   quote_requests: (r) => `New quote request from ${r.clientName || 'a customer'}`,
-  fashion_orders: (r) => `New fashion order from ${r.customerName || 'a customer'}`,
+  fashion_orders: (r) => `New ${fromStore(r) ? 'store' : 'fashion'} order from ${r.customerName || 'a customer'}`,
   fashion_vendors: (r) => r.status === 'pending' && `${r.shopName} asks to sell in the fashion shop`,
   payments: (r) => r.provider === 'manual' ? '' : r.status === 'paid' && `Payment from ${r.customer || 'a customer'}`,
   enquiries: (r) => `New website enquiry from ${r.from_name || 'someone'}`,
@@ -683,7 +683,7 @@ function storePage() {
   const cats = h('select', { 'aria-label': 'Category', onchange: (e) => { cat = e.target.value; redraw(); } });
   const own = h('span', { class: 'actions' });
   loadStore();
-  page('Store', 'Products shown in the app and on the store website', [searchBox('Search products', (v) => { q = v; redraw(); }), cats, own], () => {
+  page('Store', 'Products shown in the app and on the store website. Orders from the app are under Fashion.', [searchBox('Search products', (v) => { q = v; redraw(); }), cats, own], () => {
     own.replaceChildren(...(store.signedIn
       ? [button('Sign out of store', () => { store.signOut(); redraw(); }), button('Add product', () => productForm(), { kind: 'primary', ic: 'plus' })]
       : [button('Sign in to change products', storeLogin, { kind: 'primary' })]));
