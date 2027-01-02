@@ -5,6 +5,7 @@ import {
 import { store } from './store.js';
 import { fashionPage } from './fashion.js';
 import { staysPage } from './stays.js';
+import { needsYou } from './stay_bookings.js';
 import { paymentsPage, recordForm, parsePrice, isPaid, payText, fromStore } from './payments.js';
 
 const ADMIN = 'twitchempireinfo@gmail.com'; // also enforced by the database rules
@@ -33,6 +34,7 @@ const FEEDS = {
   fashion_vendors: {},
   stay_owners: {},
   stay_properties: { order: 'createdAt' },
+  stay_bookings: { order: 'createdAt', max: 500 },
   payments: { order: 'createdAt', max: 500 },
 };
 let S = {};
@@ -46,6 +48,7 @@ const NEWS = {
   fashion_orders: (r) => `New ${fromStore(r) ? 'store' : 'fashion'} order from ${r.customerName || 'a customer'}`,
   fashion_vendors: (r) => r.status === 'pending' && `${r.shopName} asks to sell in the fashion shop`,
   stay_owners: (r) => r.status === 'pending' && `${r.name} asks to list a property on TEHCS Stays`,
+  stay_bookings: (r) => `New stay request from ${r.guestName || 'a guest'}`,
   stay_properties: (r) => r.status === 'pending' && `New place to check: ${r.title}`,
   payments: (r) => r.provider === 'manual' ? '' : r.status === 'paid' && `Payment from ${r.customer || 'a customer'}`,
   enquiries: (r) => `New website enquiry from ${r.from_name || 'someone'}`,
@@ -787,7 +790,7 @@ const PAGES = [
   ['payments', 'Payments', 'payments', () => paymentsPage({ api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, redraw: () => redraw() }),
     () => rows('payments').filter((p) => (p.duplicate && ['paid', 'part_refunded'].includes(p.status)) || p.disputed).length],
   ['stays', 'Stays', 'stays', (tab) => staysPage(tab, { api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, redraw: () => redraw() }),
-    () => [...rows('stay_owners'), ...rows('stay_properties')].filter((x) => x.status === 'pending').length],
+    () => [...rows('stay_owners'), ...rows('stay_properties')].filter((x) => x.status === 'pending').length + rows('stay_bookings').filter(needsYou).length],
   ['store', 'Store', 'store', storePage],
   ['announcements', 'Announcements', 'announcements', announcements],
   ['reviews', 'Reviews', 'reviews', reviewsPage],

@@ -79,7 +79,7 @@ export const backend = {
     await batch.commit();
   },
 
-  /** Reads `paths` fresh, then saves the ['update', path, data] changes that
+  /** Reads `paths` fresh, then saves the ['update' | 'set', path, data] changes that
    *  `make(records)` returns, as one step. Missing records arrive as null. */
   transact: (paths, make) => runTransaction(db, async (tx) => {
     const found = [];
@@ -87,7 +87,9 @@ export const backend = {
       const snap = await tx.get(doc(db, p));
       found.push(snap.exists() ? plain(snap) : null);
     }
-    for (const [, path, data] of make(found)) tx.update(doc(db, path), data);
+    for (const [op, path, data] of make(found)) {
+      if (op === 'set') tx.set(doc(db, path), data); else tx.update(doc(db, path), data);
+    }
   }),
 
   /** Asks the server to do something, such as giving money back. */

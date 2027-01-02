@@ -1,8 +1,9 @@
 // TEHCS Stays: places to stay, their owners, the cities and the switches.
 // Same data as lib/services/stay_service.dart in the mobile app: keep the
 // two in step.
-import { h, button, empty, badge, dialog, confirmBox, form, friendly, table, toast, when } from './ui.js';
+import { h, button, empty, badge, dialog, confirmBox, form, friendly, table, toast, when, isoDay } from './ui.js';
 import { shrink } from './store.js';
+import { bookingsTab, placeCalendar } from './stay_bookings.js';
 
 const TYPES = ['Apartment', 'Serviced apartment', 'Studio', 'House', 'Villa', 'Guest house', 'Hotel room', 'Private room'];
 const FACILITIES = ['Wi-Fi', 'Air conditioning', 'Heating', 'Kitchen', 'Hot water', 'Washing machine', 'TV', 'Workspace', 'Parking', 'Security', 'Backup power', 'Water storage', 'Lift', 'Balcony', 'Garden', 'Swimming pool', 'Gym', 'Cot', 'Step-free access', 'Smoke alarm'];
@@ -16,15 +17,15 @@ const LAUNCH = [
   ['London', 'Greater London', 'United Kingdom', 'GBP'], ['Birmingham', 'West Midlands', 'United Kingdom', 'GBP'],
   ['Manchester', 'Greater Manchester', 'United Kingdom', 'GBP'],
 ];
-const DEFAULTS = { open: false, ownersOpen: false, monthly: false, commissionShort: 12, commissionMonthly: 8, fullRefundDays: 7, halfRefundDays: 2 };
+export const DEFAULTS = { open: false, ownersOpen: false, monthly: false, commissionShort: 12, commissionMonthly: 8, fullRefundDays: 7, halfRefundDays: 2 };
 
 const cityId = (name, country) => `${country}-${name}`.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const cash = (n, currency) => {
+export const cash = (n, currency) => {
   const t = n.toLocaleString('en-GB', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
   return { GHS: `GH₵ ${t}`, GBP: `£${t}` }[currency] ?? `${currency} ${t}`;
 };
 const prices = (p) => Object.keys(UNITS).filter((k) => p[k]).map((k) => `${cash(p[k], p.currency)} a ${UNITS[k]}`);
-const isUK = (country) => (country === 'United Kingdom' ? true : country === 'Ghana' ? false : null);
+export const isUK = (country) => (country === 'United Kingdom' ? true : country === 'Ghana' ? false : null);
 const safe = (u) => (/^https:\/\//.test(u ?? '') ? u : '');
 const about = (x) => Math.round(x * 100) / 100;
 const stateOf = (p) => {
@@ -36,10 +37,11 @@ const stateOf = (p) => {
 };
 const ownerState = (o) => ({ approved: ['Approved', 'complete'], suspended: ['Paused', 'cancelled'] }[o.status] ?? ['Waiting for you', 'pending']);
 
-export function staysPage(tab, { api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, redraw }) {
-  const tabs = [['places', 'Places'], ['owners', 'Owners'], ['cities', 'Cities'], ['settings', 'Settings']];
-  if (!tabs.some(([k]) => k === tab)) tab = 'places';
-  const cityFeed = pageFeed('stay_cities', {}), setFeed = pageFeed('stay_settings', {}), hidden = pageFeed('stay_private', {});
+export function staysPage(tab, tools) {
+  const { api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, redraw } = tools;
+  const tabs = [['bookings', 'Bookings'], ['places', 'Places'], ['owners', 'Owners'], ['cities', 'Cities'], ['settings', 'Settings']];
+  if (!tabs.some(([k]) => k === tab)) tab = 'bookings';
+  const cityFeed = pageFeed('stay_cities', {}), setFeed = pageFeed('stay_settings', {}), hidden = pageFeed('stay_private', {}), calendars = pageFeed('stay_calendar', {});
   const links = h('nav', { class: 'segments', 'aria-label': 'Stays pages' }, tabs.map(([k, t]) => h('a', { href: `#stays/${k}`, 'aria-current': k === tab ? 'page' : null }, t)));
   const settings = () => ({ ...DEFAULTS, ...rows(setFeed).find((x) => x.id === 'main') });
   const cities = () => [...rows(cityFeed)].sort((a, b) => a.country.localeCompare(b.country) || a.name.localeCompare(b.name));
@@ -51,7 +53,9 @@ export function staysPage(tab, { api, page, act, rows, ready, pageFeed, searchBo
   const title = 'TEHCS Stays';
   const state = () => h('p', { class: 'note' }, settings().open ? 'Customers can see TEHCS Stays in the app.' : 'Hidden: customers cannot see TEHCS Stays yet. You switch it on under Settings.');
 
-  if (tab === 'places') {
+  if (tab === 'bookings') {
+    bookingsTab({ ...tools, title, links, settings, hidden, calendars, setFeed });
+  } else if (tab === 'places') {
     page(title, 'Places to stay, added by owners or by you', [links, search('Search places'),
       pick('Show', [['', 'All places'], ['pending', 'Waiting for you'], ['approved', 'Approved'], ['suspended', 'Paused'], ['rejected', 'Not approved']], (v) => { filter = v; redraw(); })],
     () => ready('stay_properties', 'stay_owners', cityFeed, setFeed, hidden) ?? [state(), sums(), h('div', { class: 'card flush' }, table([
@@ -100,7 +104,7 @@ export function staysPage(tab, { api, page, act, rows, ready, pageFeed, searchBo
       return h('div', { class: 'cards' },
         line('Owners can register', s.ownersOpen, 'Shows “List your property” in the app. You still approve every owner and every place.',
           ask('ownersOpen', !s.ownersOpen, s.ownersOpen ? 'New owners cannot register. Owners you approved keep their places.' : 'Everyone with the app sees “List your property” and can ask you to become an owner.')),
-        line('Customers can see TEHCS Stays', s.open, 'Shows TEHCS Stays on the home page of the app. Booking dates and paying for a stay in the app are not built yet: customers ask TEHCS in the chat.',
+        line('Customers can see TEHCS Stays', s.open, 'Shows TEHCS Stays on the home page of the app. Customers ask for dates and you confirm each stay. Paying for a stay in the app is not built yet: you tell the guest how to pay.',
           ask('open', !s.open, s.open ? 'TEHCS Stays disappears from the app for customers.' : `Every customer can see TEHCS Stays. ${ok ? `${ok} approved ${ok === 1 ? 'place is' : 'places are'} ready.` : 'There is no approved place yet, so the page would be empty.'}`)),
         line('Monthly rentals', s.monthly, 'Renting by the month can count as a tenancy, with its own laws in Ghana and the UK. Get legal advice before you switch this on.',
           ask('monthly', !s.monthly, s.monthly ? 'Monthly prices disappear from the app.' : 'Only go on if a lawyer has checked this for Ghana and the UK.')),
@@ -176,10 +180,12 @@ export function staysPage(tab, { api, page, act, rows, ready, pageFeed, searchBo
           p.status !== 'approved' && button('Approve', answer({ status: 'approved', reason: '' }, 'Approved', `Hello ${p.ownerName}, TEHCS has approved “${p.title}”.`), { kind: 'primary' }),
           p.status === 'pending' && button('Say no', () => why('rejected', 'Say no', `Hello ${p.ownerName}, we cannot approve “${p.title}” yet.`)),
           p.status === 'approved' && button('Pause', () => why('suspended', 'Pause', `Hello ${p.ownerName}, TEHCS has paused “${p.title}”.`)),
+          button('Calendar', () => placeCalendar(p, { api, act, rows, calendars })),
           button('Edit', () => { close(); placeForm(p); }),
           button('Delete', async () => {
+            if (rows('stay_bookings').some((b) => b.propertyId === p.id && ['confirmed', 'cancel_asked'].includes(b.status) && b.checkOut > isoDay(new Date()))) { toast('Guests are booked here. Cancel those bookings first.', 'bad'); return; }
             if (await confirmBox('Delete this place?', `${p.title} and its photos will be gone for good. To take it away for a while, pause it instead.`, 'Delete')
-              && await act(() => api.write(['delete', `stay_properties/${p.id}`], ['delete', `stay_private/${p.id}`]), 'Deleted')) { urls.forEach(api.removeFile); close(); }
+              && await act(() => api.write(['delete', `stay_properties/${p.id}`], ['delete', `stay_private/${p.id}`], ['delete', `stay_calendar/${p.id}`]), 'Deleted')) { urls.forEach(api.removeFile); close(); }
           }, { kind: 'danger' })),
       ].filter(Boolean);
     }, { side: true });

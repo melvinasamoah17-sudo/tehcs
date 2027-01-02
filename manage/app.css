@@ -67,8 +67,8 @@ main { padding: 24px; max-width: 1440px; margin: auto; }
 .btn.link { border: 0; background: none; color: var(--accent); }
 select, .field input, textarea { min-height: 42px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); max-width: 100%; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; } .actions.start, .contact { justify-content: flex-start; } .contact { display: flex; gap: 8px; flex-wrap: wrap; }
-.segments { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
-.segments > * { border: 0; background: none; border-radius: 8px; padding: 7px 14px; cursor: pointer; color: var(--mid); text-decoration: none; }
+.segments { display: inline-flex; max-width: 100%; overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.segments > * { flex: none; border: 0; background: none; border-radius: 8px; padding: 7px 14px; cursor: pointer; color: var(--mid); text-decoration: none; }
 .segments [aria-pressed=true], .segments [aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 20px; background: var(--field); border: 1px solid var(--line); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--s0); }
@@ -149,3 +149,5 @@ dialog.side { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(4
 
 /* Stays */
 .ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 12px; } .ticks label { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; } .ticks label { font-weight: 400; } .field .ticks input { width: 18px; height: 18px; min-height: 0; flex: none; }
+.month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; } .month small { font-weight: 600; } .month button { min-height: 40px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); cursor: pointer; } .month button:disabled { opacity: .45; cursor: default; } .month .blocked { background: #b45309; color: #fff; } .month .booked { background: #0f5c63; color: #fff; opacity: 1; }
+.month-head { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 8px; }
