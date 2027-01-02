@@ -209,7 +209,7 @@ export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, search
           isOpen(o) && o.status !== 'placed' && !isPaid(o.payState) && o.payState?.status !== 'processing' && button('Change price, delivery or payment', () => { close(); confirmForm(o); }),
           !o.paid && button('Mark as paid', () => { close(); recordForm(api, 'fashion', o, { amount: Math.round(total(o) * 100), currency: o.currency }); }),
           o.paid && o.payState?.by !== 'stripe' && button('Mark as not paid', async () => {
-            const undo = () => (o.payState ? undoPayment(api, { ...o.payState, kind: 'fashion', recordId: o.id }, 'void') : api.write(['update', `fashion_orders/${o.id}`, { paid: false, updatedAt: api.now() }]));
+            const undo = () => (o.payState ? undoPayment(api, { ...o.payState, kind: 'fashion', recordId: o.id }) : api.write(['update', `fashion_orders/${o.id}`, { paid: false, updatedAt: api.now() }]));
             if (await act(undo, 'Marked as not paid')) close();
           }),
           (owed(o) || o.sellerPaid) && button(o.sellerPaid ? 'Seller is not paid yet' : 'I have paid the seller', async () => { if (await act(() => api.write(['update', `fashion_orders/${o.id}`, { sellerPaid: !o.sellerPaid, updatedAt: api.now() }]), 'Saved')) close(); }),

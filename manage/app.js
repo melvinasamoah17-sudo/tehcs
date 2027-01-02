@@ -1,11 +1,12 @@
 import {
   h, icon, button, empty, badge, avatar, toast, dialog, confirmBox, form, explain, friendly, table,
-  two, dayText, parseDay, isoDay, when, clock, startOfDay, addDays, lineChart, donut, bars,
+  two, dayText, parseDay, isoDay, saveCsv, when, clock, startOfDay, addDays, lineChart, donut, bars,
 } from './ui.js';
 import { store } from './store.js';
 import { fashionPage } from './fashion.js';
 import { staysPage } from './stays.js';
 import { needsYou } from './stay_bookings.js';
+import { isDue } from './stay_money.js';
 import { paymentsPage, recordForm, parsePrice, isPaid, payText, fromStore } from './payments.js';
 
 const ADMIN = 'twitchempireinfo@gmail.com'; // also enforced by the database rules
@@ -35,6 +36,8 @@ const FEEDS = {
   stay_owners: {},
   stay_properties: { order: 'createdAt' },
   stay_bookings: { order: 'createdAt', max: 500 },
+  stay_payouts: {},
+  stay_complaints: { order: 'createdAt', max: 300 },
   payments: { order: 'createdAt', max: 500 },
 };
 let S = {};
@@ -49,6 +52,7 @@ const NEWS = {
   fashion_vendors: (r) => r.status === 'pending' && `${r.shopName} asks to sell in the fashion shop`,
   stay_owners: (r) => r.status === 'pending' && `${r.name} asks to list a property on TEHCS Stays`,
   stay_bookings: (r) => `New stay request from ${r.guestName || 'a guest'}`,
+  stay_complaints: (r) => `${r.guestName || 'A guest'} has a problem at ${r.title}`,
   stay_properties: (r) => r.status === 'pending' && `New place to check: ${r.title}`,
   payments: (r) => r.provider === 'manual' ? '' : r.status === 'paid' && `Payment from ${r.customer || 'a customer'}`,
   enquiries: (r) => `New website enquiry from ${r.from_name || 'someone'}`,
@@ -250,16 +254,7 @@ function bookings(startStatus = '') {
 function exportCsv(list) {
   if (!list.length) { toast('There are no bookings to download.'); return; }
   const cols = [['Booking ID', 'id'], ['Service', 'service'], ['Category', 'category'], ['Customer', 'clientName'], ['Email', 'clientEmail'], ['Phone', 'phone'], ['Date', 'date'], ['Time', 'time'], ['Address', 'address'], ['Notes', 'notes'], ['Agreed price', 'agreedPrice'], ['Payment', 'payState'], ['Status', 'status'], ['Staff', 'assignedStaffName'], ['Booked on', 'createdAt']];
-  const cell = (v) => {
-    let t = v instanceof Date ? `${dayText(v)} ${clock(v)}` : v?.status ? payText(v) : String(v ?? '');
-    // Stops Excel running typed text such as "=..." as a formula.
-    if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
-    return `"${t.replace(/"/g, '""')}"`;
-  };
-  const text = [cols.map(([t]) => cell(t)), ...list.map((b) => cols.map(([, k]) => cell(b[k])))].map((r) => r.join(',')).join('\r\n');
-  const url = URL.createObjectURL(new Blob(['\uFEFF', text], { type: 'text/csv' }));
-  h('a', { href: url, download: `tehcs-bookings-${isoDay(new Date())}.csv` }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveCsv('tehcs-bookings', cols.map(([t, k]) => [t, (b) => (k === 'payState' ? payText(b[k]) : b[k])]), list);
 }
 
 /** Only staff who have opened the app have an account to receive jobs. */
@@ -790,7 +785,7 @@ const PAGES = [
   ['payments', 'Payments', 'payments', () => paymentsPage({ api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, redraw: () => redraw() }),
     () => rows('payments').filter((p) => (p.duplicate && ['paid', 'part_refunded'].includes(p.status)) || p.disputed).length],
   ['stays', 'Stays', 'stays', (tab) => staysPage(tab, { api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, redraw: () => redraw() }),
-    () => [...rows('stay_owners'), ...rows('stay_properties')].filter((x) => x.status === 'pending').length + rows('stay_bookings').filter(needsYou).length],
+    () => [...rows('stay_owners'), ...rows('stay_properties')].filter((x) => x.status === 'pending').length + rows('stay_bookings').filter((b) => needsYou(b) || isDue(b, rows('stay_payouts').find((p) => p.id === b.id))).length + rows('stay_complaints').filter((c) => c.status === 'open').length],
   ['store', 'Store', 'store', storePage],
   ['announcements', 'Announcements', 'announcements', announcements],
   ['reviews', 'Reviews', 'reviews', reviewsPage],

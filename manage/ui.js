@@ -270,3 +270,17 @@ export function bars(rows) {
     return h('div', {}, h('span', {}, label), h('span', { class: 'track' }, fill), h('b', {}, String(v)));
   }));
 }
+
+/** Saves a list as a file for Excel. cols: [title, row => value] */
+export function saveCsv(name, cols, list) {
+  const cell = (v) => {
+    let t = v instanceof Date ? `${dayText(v)} ${clock(v)}` : String(v ?? '');
+    // Stops Excel running typed text such as "=..." as a formula.
+    if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+    return `"${t.replace(/"/g, '""')}"`;
+  };
+  const text = [cols.map(([t]) => cell(t)), ...list.map((x) => cols.map(([, get]) => cell(get(x))))].map((r) => r.join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\uFEFF', text], { type: 'text/csv' }));
+  h('a', { href: url, download: `${name}-${isoDay(new Date())}.csv` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

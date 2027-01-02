@@ -3,8 +3,8 @@
 // of the app; amounts are whole pence or pesewas.
 import { h, button, empty, badge, dialog, confirmBox, form, table, toast, when } from './ui.js';
 
-const PLACES = { booking: 'bookings', fashion: 'fashion_orders' };
-const WAYS = ['Cash', 'Bank transfer', 'MTN MoMo', 'Telecel Cash', 'AirtelTigo Money', 'Card machine'];
+const PLACES = { booking: 'bookings', fashion: 'fashion_orders', stay: 'stay_bookings' };
+export const WAYS = ['Cash', 'Bank transfer', 'MTN MoMo', 'Telecel Cash', 'AirtelTigo Money', 'Card machine'];
 const STATUS = {
   paid: ['Paid', 'complete'], part_refunded: ['Partly given back', 'active'], refunded: ['Given back', 'cancelled'],
   pending: ['Waiting', 'pending'], processing: ['On its way', 'pending'], expired: ['Not paid', 'cancelled'], void: ['Mistake', 'cancelled'],
@@ -30,6 +30,11 @@ export function parsePrice(text) {
   return amount ? { amount, currency: /^GH/i.test(m[1] || m[4]) ? 'GHS' : 'GBP' } : null;
 }
 
+/** Its name on the receipt, as the payment server writes it. */
+const describe = (kind, r) => (kind === 'booking' ? { what: r.service ?? 'Booking', category: r.category ?? '' }
+  : kind === 'stay' ? { what: `Stay ${r.ref}`, category: 'TEHCS Stays' }
+    : { what: `${fromStore(r) ? 'Store' : 'Fashion'} order ${r.ref}`, category: fromStore(r) ? STORE : 'Fashion & Style' });
+
 /** Saves money that came in by hand, on the booking or order as well. */
 export function recordPayment(api, kind, r, { amount, currency, method }) {
   const id = crypto.randomUUID();
@@ -37,24 +42,44 @@ export function recordPayment(api, kind, r, { amount, currency, method }) {
   return api.write(
     ['set', `payments/${id}`, {
       ...short, provider: 'manual', method, kind, recordId: r.id, ref: id.slice(0, 8).toUpperCase(),
-      uid: r.uid ?? '', customer: r.clientName ?? r.customerName ?? '', email: r.clientEmail ?? r.customerEmail ?? '',
-      what: kind === 'booking' ? r.service ?? 'Booking' : `${fromStore(r) ? 'Store' : 'Fashion'} order ${r.ref}`,
-      category: kind === 'booking' ? r.category ?? '' : fromStore(r) ? STORE : 'Fashion & Style', parts: [], createdAt: api.now(), paidAt: api.now(),
+      uid: r.uid ?? '', customer: r.clientName ?? r.customerName ?? r.guestName ?? '', email: r.clientEmail ?? r.customerEmail ?? '',
+      ...describe(kind, r), parts: [], createdAt: api.now(), paidAt: api.now(),
     }],
     ['update', `${PLACES[kind]}/${r.id}`, { payState: { ...short, id, by: 'manual' }, ...(kind === 'fashion' && { paid: true, updatedAt: api.now() }) }],
   );
 }
 
-/** Takes back a payment that was recorded by hand: 'refunded' or 'void'. */
-export function undoPayment(api, { id, kind, recordId, amount, currency }, status) {
-  const refunded = status === 'refunded' ? amount : 0;
+/** Changes a payment that was recorded by hand, on the booking or order as well. */
+function change(api, { id, kind, recordId, amount, currency }, status, refunded) {
   return api.write(
     ['update', `payments/${id}`, { status, refunded, updatedAt: api.now() }],
     ['update', `${PLACES[kind]}/${recordId}`, {
       payState: status === 'void' ? api.clear() : { id, by: 'manual', status, amount, currency, refunded, test: false },
-      ...(kind === 'fashion' && { paid: false, updatedAt: api.now() }),
+      ...(kind === 'fashion' && { paid: status === 'part_refunded', updatedAt: api.now() }),
     }],
   );
+}
+/** The payment was never made: it was entered by mistake. */
+export const undoPayment = (api, p) => change(api, p, 'void', 0);
+
+/** Gives (part of) a payment back: through Stripe, or as a record of what you
+ *  gave back yourself. `suggest` is in pence; all that is left without it. */
+export function refundForm(api, p, suggest = left(p)) {
+  const byHand = p.provider === 'manual';
+  dialog('Give money back', (close) => [
+    h('p', { class: 'note' }, byHand
+      ? `Give it back to ${p.customer || 'the customer'} yourself first, for example by mobile money. This only keeps the record. At most ${sum(left(p), p.currency)}.`
+      : `Stripe sends it back the way the customer paid, usually within 5 to 10 days. At most ${sum(left(p), p.currency)}. This cannot be undone.`),
+    form([{ name: 'amount', label: `Amount (${p.currency === 'GBP' ? '£' : 'GH₵'})`, type: 'number', min: 0.01, step: '0.01', max: left(p) / 100, value: (Math.min(suggest, left(p)) / 100).toFixed(2), required: true, wide: true }], byHand ? 'I gave it back' : 'Give back', async (v) => {
+      const amount = Math.round(Number(v.amount) * 100);
+      if (!await confirmBox(byHand ? `Did you give back ${sum(amount, p.currency)}?` : `Give back ${sum(amount, p.currency)}?`, byHand ? 'The customer sees in the app that they got it back.' : `${p.customer || 'The customer'} gets this back the way they paid.`, byHand ? 'Yes, I did' : 'Give back')) return;
+      if (byHand) {
+        const refunded = (p.refunded ?? 0) + amount;
+        await change(api, p, refunded >= p.amount ? 'refunded' : 'part_refunded', refunded);
+      } else await api.call('refundPayment', { paymentId: p.id, amount });
+      toast(byHand ? 'Saved' : 'The money is on its way back', 'good');
+      close();
+    })]);
 }
 
 export function recordForm(api, kind, r, due) {
@@ -110,7 +135,7 @@ export function paymentsPage({ api, page, act, rows, ready, pageFeed, searchBox,
   function switchCard() {
     const on = rows(settings).find((x) => x.id === 'main')?.GBP === true;
     return h('section', { class: 'card' }, h('header', {}, h('h2', {}, 'Paying in the app'), badge(on ? 'UK is on' : 'UK is off', on ? 'complete' : 'cancelled')),
-      h('p', { class: 'text' }, on ? 'UK customers see “Pay now” in the app once their booking price is agreed in pounds, or at checkout in the shops. Which ways to pay they can choose is set in Stripe, under Payment methods.' : 'Customers do not see “Pay now”. Switch it on after Stripe is connected and tested.'),
+      h('p', { class: 'text' }, on ? 'UK customers see “Pay now” in the app once their booking price is agreed in pounds, at checkout in the shops, or when you confirm a stay. Which ways to pay they can choose is set in Stripe, under Payment methods.' : 'Customers do not see “Pay now”. Switch it on after Stripe is connected and tested.'),
       h('div', { class: 'actions start' }, button(on ? 'Switch UK payments off' : 'Switch UK payments on', async () => {
         if (await confirmBox(on ? 'Switch UK payments off?' : 'Switch UK payments on?', on ? 'Customers cannot start a new payment in the app. Payments already made stay.' : 'Every UK customer with an agreed price sees “Pay now” at once. Do this only when Stripe is connected and a test payment worked.', on ? 'Switch off' : 'Switch on', on)) {
           act(() => api.write(['set', 'payment_settings/main', { GBP: !on }]), on ? 'UK payments are off' : 'UK payments are on');
@@ -130,24 +155,9 @@ export function paymentsPage({ api, page, act, rows, ready, pageFeed, searchBox,
         p.provider === 'stripe' && ['pending', 'processing', 'paid', 'part_refunded'].includes(p.status) && button('Ask Stripe again', async () => {
           if (await act(() => api.call('checkPayment', { paymentId: p.id }), 'Up to date')) close();
         }),
-        p.provider === 'stripe' && real(p) && left(p) > 0 && button('Give money back', () => { close(); refundForm(p); }, { kind: 'danger' }),
-        p.provider === 'manual' && p.status === 'paid' && button('I gave the money back', async () => {
-          if (await confirmBox('Mark as given back?', `This only keeps the record. You give the ${sum(p.amount, p.currency)} to ${p.customer || 'the customer'} yourself.`, 'Mark as given back') && await act(() => undoPayment(api, p, 'refunded'), 'Saved')) close();
-        }),
+        real(p) && left(p) > 0 && button('Give money back', () => { close(); refundForm(api, p); }, { kind: 'danger' }),
         p.provider === 'manual' && p.status === 'paid' && button('Entered by mistake', async () => {
-          if (await confirmBox('Was this a mistake?', 'The booking or order goes back to not paid.', 'Yes, a mistake') && await act(() => undoPayment(api, p, 'void'), 'Saved')) close();
+          if (await confirmBox('Was this a mistake?', 'The booking or order goes back to not paid.', 'Yes, a mistake') && await act(() => undoPayment(api, p), 'Saved')) close();
         }, { kind: 'danger' }))], { side: true });
-  }
-
-  function refundForm(p) {
-    dialog('Give money back', (close) => [
-      h('p', { class: 'note' }, `Stripe sends it back the way the customer paid, usually within 5 to 10 days. At most ${sum(left(p), p.currency)}. This cannot be undone.`),
-      form([{ name: 'amount', label: `Amount (${p.currency === 'GBP' ? '£' : 'GH₵'})`, type: 'number', min: 0.01, step: '0.01', max: left(p) / 100, value: (left(p) / 100).toFixed(2), required: true, wide: true }], 'Give back', async (v) => {
-        const amount = Math.round(Number(v.amount) * 100);
-        if (!await confirmBox(`Give back ${sum(amount, p.currency)}?`, `${p.customer || 'The customer'} gets this back the way they paid.`, 'Give back')) return;
-        await api.call('refundPayment', { paymentId: p.id, amount });
-        toast('The money is on its way back', 'good');
-        close();
-      })]);
   }
 }

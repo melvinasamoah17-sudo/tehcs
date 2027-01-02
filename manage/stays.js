@@ -4,6 +4,7 @@
 import { h, button, empty, badge, dialog, confirmBox, form, friendly, table, toast, when, isoDay } from './ui.js';
 import { shrink } from './store.js';
 import { bookingsTab, placeCalendar } from './stay_bookings.js';
+import { payoutsTab, problemsTab, reportsTab } from './stay_money.js';
 
 const TYPES = ['Apartment', 'Serviced apartment', 'Studio', 'House', 'Villa', 'Guest house', 'Hotel room', 'Private room'];
 const FACILITIES = ['Wi-Fi', 'Air conditioning', 'Heating', 'Kitchen', 'Hot water', 'Washing machine', 'TV', 'Workspace', 'Parking', 'Security', 'Backup power', 'Water storage', 'Lift', 'Balcony', 'Garden', 'Swimming pool', 'Gym', 'Cot', 'Step-free access', 'Smoke alarm'];
@@ -39,7 +40,7 @@ const ownerState = (o) => ({ approved: ['Approved', 'complete'], suspended: ['Pa
 
 export function staysPage(tab, tools) {
   const { api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, redraw } = tools;
-  const tabs = [['bookings', 'Bookings'], ['places', 'Places'], ['owners', 'Owners'], ['cities', 'Cities'], ['settings', 'Settings']];
+  const tabs = [['bookings', 'Bookings'], ['payouts', 'Pay owners'], ['problems', 'Problems and reviews'], ['places', 'Places'], ['owners', 'Owners'], ['cities', 'Cities'], ['reports', 'Reports'], ['settings', 'Settings']];
   if (!tabs.some(([k]) => k === tab)) tab = 'bookings';
   const cityFeed = pageFeed('stay_cities', {}), setFeed = pageFeed('stay_settings', {}), hidden = pageFeed('stay_private', {}), calendars = pageFeed('stay_calendar', {});
   const links = h('nav', { class: 'segments', 'aria-label': 'Stays pages' }, tabs.map(([k, t]) => h('a', { href: `#stays/${k}`, 'aria-current': k === tab ? 'page' : null }, t)));
@@ -55,6 +56,8 @@ export function staysPage(tab, tools) {
 
   if (tab === 'bookings') {
     bookingsTab({ ...tools, title, links, settings, hidden, calendars, setFeed });
+  } else if (['payouts', 'problems', 'reports'].includes(tab)) {
+    ({ payouts: payoutsTab, problems: problemsTab, reports: reportsTab })[tab]({ ...tools, title, links, settings, hidden, setFeed });
   } else if (tab === 'places') {
     page(title, 'Places to stay, added by owners or by you', [links, search('Search places'),
       pick('Show', [['', 'All places'], ['pending', 'Waiting for you'], ['approved', 'Approved'], ['suspended', 'Paused'], ['rejected', 'Not approved']], (v) => { filter = v; redraw(); })],
@@ -104,7 +107,7 @@ export function staysPage(tab, tools) {
       return h('div', { class: 'cards' },
         line('Owners can register', s.ownersOpen, 'Shows “List your property” in the app. You still approve every owner and every place.',
           ask('ownersOpen', !s.ownersOpen, s.ownersOpen ? 'New owners cannot register. Owners you approved keep their places.' : 'Everyone with the app sees “List your property” and can ask you to become an owner.')),
-        line('Customers can see TEHCS Stays', s.open, 'Shows TEHCS Stays on the home page of the app. Customers ask for dates and you confirm each stay. Paying for a stay in the app is not built yet: you tell the guest how to pay.',
+        line('Customers can see TEHCS Stays', s.open, 'Shows TEHCS Stays on the home page of the app. Customers ask for dates and you confirm each stay. UK guests can then pay by card in the app. In Ghana you tell them how to pay and record it here.',
           ask('open', !s.open, s.open ? 'TEHCS Stays disappears from the app for customers.' : `Every customer can see TEHCS Stays. ${ok ? `${ok} approved ${ok === 1 ? 'place is' : 'places are'} ready.` : 'There is no approved place yet, so the page would be empty.'}`)),
         line('Monthly rentals', s.monthly, 'Renting by the month can count as a tenancy, with its own laws in Ghana and the UK. Get legal advice before you switch this on.',
           ask('monthly', !s.monthly, s.monthly ? 'Monthly prices disappear from the app.' : 'Only go on if a lawyer has checked this for Ghana and the UK.')),
