@@ -11,6 +11,7 @@ const STATUS = {
 };
 // The choice at checkout for paying on Stripe's page; same words as in the app.
 export const PAY_ONLINE = 'Pay online (card and more)';
+export const PAY_ONLINE_PAID = 'Your items are paid, thank you. You can pay the delivery cost by bank transfer or when the order arrives.';
 export const PAY_ONLINE_HOW = 'Open this order in the TEHCS app and tap Pay now.';
 // Store orders are kept with the fashion orders; the seller's name tells them apart.
 export const STORE = 'Twitchempire Store';
@@ -109,7 +110,7 @@ export function paymentsPage({ api, page, act, rows, ready, pageFeed, searchBox,
   function switchCard() {
     const on = rows(settings).find((x) => x.id === 'main')?.GBP === true;
     return h('section', { class: 'card' }, h('header', {}, h('h2', {}, 'Paying in the app'), badge(on ? 'UK is on' : 'UK is off', on ? 'complete' : 'cancelled')),
-      h('p', { class: 'text' }, on ? 'UK customers see “Pay now” in the app once their booking price is agreed in pounds, or their shop order is confirmed. Which ways to pay they can choose is set in Stripe, under Payment methods.' : 'Customers do not see “Pay now”. Switch it on after Stripe is connected and tested.'),
+      h('p', { class: 'text' }, on ? 'UK customers see “Pay now” in the app once their booking price is agreed in pounds, or at checkout in the shops. Which ways to pay they can choose is set in Stripe, under Payment methods.' : 'Customers do not see “Pay now”. Switch it on after Stripe is connected and tested.'),
       h('div', { class: 'actions start' }, button(on ? 'Switch UK payments off' : 'Switch UK payments on', async () => {
         if (await confirmBox(on ? 'Switch UK payments off?' : 'Switch UK payments on?', on ? 'Customers cannot start a new payment in the app. Payments already made stay.' : 'Every UK customer with an agreed price sees “Pay now” at once. Do this only when Stripe is connected and a test payment worked.', on ? 'Switch off' : 'Switch on', on)) {
           act(() => api.write(['set', 'payment_settings/main', { GBP: !on }]), on ? 'UK payments are off' : 'UK payments are on');

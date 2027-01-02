@@ -3,7 +3,7 @@
 // lib/services/fashion_service.dart in the mobile app: keep the two in step.
 import { h, button, empty, badge, dialog, confirmBox, form, friendly, table, toast, when } from './ui.js';
 import { shrink, store } from './store.js';
-import { isPaid, payText, recordForm, undoPayment, PAY_ONLINE, PAY_ONLINE_HOW, fromStore } from './payments.js';
+import { isPaid, payText, recordForm, undoPayment, PAY_ONLINE, PAY_ONLINE_HOW, PAY_ONLINE_PAID, fromStore } from './payments.js';
 
 export const FASHION_CATEGORIES = [
   "Women's Fashion", "Men's Fashion", "Children's Fashion",
@@ -27,6 +27,10 @@ const owed = (o) => !!o.vendorId && o.paid && !o.sellerPaid && o.status === 'com
 const waiting = (o) => !!o.vendorId && !o.paid && o.status !== 'placed';
 const price = (o) => o.agreedPrice ?? o.itemsTotal;
 const total = (o) => price(o) + (o.deliveryFee ?? 0);
+/** Left after paying at checkout: mostly the delivery cost. */
+const stillToPay = (o) => (o.paid && isPaid(o.payState) && o.status !== 'cancelled' ? Math.max(0, total(o) - o.payState.amount / 100) : 0);
+/** What to tell someone who chose to pay online. */
+const onlineInfo = (o) => (!o.paid ? o.payInfo || PAY_ONLINE_HOW : !o.payInfo || o.payInfo === PAY_ONLINE_HOW ? PAY_ONLINE_PAID : o.payInfo);
 const looks = (x) => [x.size, x.colour].filter(Boolean).join(', ');
 const photo = (u) => (/^https:\/\//.test(u ?? '') ? u : '');
 const toOrder = (p) => p.variants.some((v) => v.qty == null);
@@ -88,8 +92,14 @@ async function storeWarnings(o) {
     const p = products.find((x) => x.id === i.productId);
     const now = o.currency === 'GBP' ? p?.price_gbp : p?.price_ghs;
     if (!p) { out.push(`${i.name} is no longer in the store.`); continue; }
-    if (!(now > 0) || Math.abs(now - i.price) > .001) out.push(`${i.name} is ${cash(i.price, o.currency)} in this order, but ${now > 0 ? `costs ${cash(now, o.currency)}` : 'has no price'} in the store.`);
     if (p.stock != null && p.stock < i.qty) out.push(`Only ${Math.max(0, p.stock)} left of ${i.name}.`);
+    // The app works out pounds from cedis at the day's rate.
+    if (o.currency === 'GBP' && !(now > 0) && p.price_ghs > 0) {
+      const rate = p.price_ghs / i.price;
+      if (!o.paid || rate < 3 || rate > 100) out.push(`${i.name}: ${cash(i.price, 'GBP')} here, ${cash(p.price_ghs, 'GHS')} in the store. That is a rate of ${rate.toFixed(2)} cedis for £1. Check that this is right.`);
+      continue;
+    }
+    if (!(now > 0) || Math.abs(now - i.price) > .001) out.push(`${i.name} is ${cash(i.price, o.currency)} in this order, but ${now > 0 ? `costs ${cash(now, o.currency)}` : 'has no price'} in the store.`);
   }
   const sum = o.items.reduce((a, i) => a + i.price * i.qty, 0);
   if (Math.abs(sum - o.itemsTotal) > .01) out.push(`The items add up to ${cash(sum, o.currency)}, not ${cash(o.itemsTotal, o.currency)}.`);
@@ -100,6 +110,7 @@ async function storeWarnings(o) {
 const agreedText = (o) => (o.status === 'placed' ? `Hello ${o.customerName}, this is TEHCS about your order ${o.ref}.` : [
   `Hello ${o.customerName}, this is TEHCS about your order ${o.ref}.`, `Items: ${cash(price(o), o.currency)}`,
   o.delivery && `Delivery: ${o.deliveryFee ? cash(o.deliveryFee, o.currency) : 'free'}`, `Total: ${cash(total(o), o.currency)}`,
+  o.paid && isPaid(o.payState) && `Paid: ${cash(o.payState.amount / 100, o.currency)}. Thank you.`, stillToPay(o) > 0 && `Still to pay: ${cash(stillToPay(o), o.currency)}`,
   o.payInfo && `How to pay: ${o.payInfo}`, 'Thank you.'].filter(Boolean).join('\n'));
 
 export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, openChat, redraw }) {
@@ -187,7 +198,7 @@ export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, search
         h('ul', { class: 'people' }, o.items.map((i) => h('li', {}, photo(i.image) && h('img', { class: 'thumb', src: i.image, alt: '' }),
           h('span', {}, h('b', {}, i.name), h('small', {}, [looks(i), `${i.qty} × ${cash(i.price, o.currency)}`].filter(Boolean).join(' · '))), h('b', {}, cash(i.price * i.qty, o.currency))))),
         facts([['Items', cash(o.itemsTotal, o.currency)], ['Agreed price', price(o) !== o.itemsTotal && cash(price(o), o.currency)], ['Delivery', o.delivery && (o.deliveryFee == null ? 'To be agreed' : cash(o.deliveryFee, o.currency))], ['Total', cash(total(o), o.currency)],
-          ['Paying by', o.payment], ['Payment', payText(o.payState) || (o.paid ? 'Received' : 'Not received yet')], ['How to pay', o.payInfo || (o.payment === PAY_ONLINE ? PAY_ONLINE_HOW : details()[`${o.currency} ${o.payment}`])], ['Money to the seller', o.vendorId && o.paid && (o.sellerPaid ? 'Paid by TEHCS' : 'Still with TEHCS')], ['Customer', o.customerName], ['Phone', o.phone], ['Email', o.customerEmail],
+          ['Paying by', o.payment], ['Payment', payText(o.payState) || (o.paid ? 'Received' : 'Not received yet')], ['Still to pay', stillToPay(o) > 0 && cash(stillToPay(o), o.currency)], ['How to pay', o.payment === PAY_ONLINE ? onlineInfo(o) : o.payInfo || details()[`${o.currency} ${o.payment}`]], ['Money to the seller', o.vendorId && o.paid && (o.sellerPaid ? 'Paid by TEHCS' : 'Still with TEHCS')], ['Customer', o.customerName], ['Phone', o.phone], ['Email', o.customerEmail],
           [o.delivery ? 'Address' : 'Collection', o.delivery ? o.address : 'The customer collects'], ['Note', o.note], ['Sold by', o.vendorName],
           ...o.history.map((x) => [stepName(x.status, o), when(x.at)])]),
         contact(o.customerEmail, o.phone, `Your TEHCS order ${o.ref}`, agreedText(o), o.currency === 'GBP'),
@@ -211,7 +222,7 @@ export function fashionPage(tab, { api, page, act, rows, ready, pageFeed, search
 
   function confirmForm(o) {
     const byCash = o.payment.startsWith('Cash');
-    const last = o.payInfo || (o.payment === PAY_ONLINE ? PAY_ONLINE_HOW : details()[`${o.currency} ${o.payment}`]);
+    const last = o.payment === PAY_ONLINE ? onlineInfo(o) : o.payInfo || details()[`${o.currency} ${o.payment}`];
     const isNew = o.status === 'placed';
     dialog(isNew ? `Confirm order ${o.ref}` : `Order ${o.ref}`, (close) => [h('p', { class: 'note' }, `Agree everything with ${o.customerName} by phone or in person first. They would like to pay by ${o.payment}.`), form([
       { name: 'price', label: `Agreed price for the items (${o.currency === 'GBP' ? '£' : 'GH₵'})`, type: 'number', min: 0.01, step: '0.01', value: price(o), required: true, wide: true },
