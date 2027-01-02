@@ -5,6 +5,7 @@ import {
 import { store } from './store.js';
 import { fashionPage } from './fashion.js';
 import { staysPage } from './stays.js';
+import { marketPage, marketNeedsYou } from './market.js';
 import { needsYou } from './stay_bookings.js';
 import { isDue } from './stay_money.js';
 import { paymentsPage, recordForm, parsePrice, isPaid, payText, fromStore } from './payments.js';
@@ -33,6 +34,7 @@ const FEEDS = {
   notifications: { order: 'createdAt', max: 50 },
   fashion_orders: { order: 'createdAt', max: 300 },
   fashion_vendors: {},
+  market_orders: { order: 'createdAt', max: 500 },
   stay_owners: {},
   stay_properties: { order: 'createdAt' },
   stay_bookings: { order: 'createdAt', max: 500 },
@@ -50,6 +52,7 @@ const NEWS = {
   quote_requests: (r) => `New quote request from ${r.clientName || 'a customer'}`,
   fashion_orders: (r) => `New ${fromStore(r) ? 'store' : 'fashion'} order from ${r.customerName || 'a customer'}`,
   fashion_vendors: (r) => r.status === 'pending' && `${r.shopName} asks to sell in the fashion shop`,
+  market_orders: (r) => `New ${r.kind === 'express' ? 'EXPRESS ' : ''}market order from ${r.customerName || 'a customer'}`,
   stay_owners: (r) => r.status === 'pending' && `${r.name} asks to list a property on TEHCS Stays`,
   stay_bookings: (r) => `New stay request from ${r.guestName || 'a guest'}`,
   stay_complaints: (r) => `${r.guestName || 'A guest'} has a problem at ${r.title}`,
@@ -784,6 +787,8 @@ const PAGES = [
     () => rows('fashion_orders').filter((o) => o.status === 'placed').length + rows('fashion_vendors').filter((v) => v.status === 'pending').length],
   ['payments', 'Payments', 'payments', () => paymentsPage({ api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, redraw: () => redraw() }),
     () => rows('payments').filter((p) => (p.duplicate && ['paid', 'part_refunded'].includes(p.status)) || p.disputed).length],
+  ['market', 'Market', 'market', (tab) => marketPage(tab, { api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, openChat, mapLinks, redraw: () => redraw() }),
+    () => rows('market_orders').filter(marketNeedsYou).length],
   ['stays', 'Stays', 'stays', (tab) => staysPage(tab, { api, page, act, rows, ready, pageFeed, searchBox, pick, has, facts, contact, redraw: () => redraw() }),
     () => [...rows('stay_owners'), ...rows('stay_properties')].filter((x) => x.status === 'pending').length + rows('stay_bookings').filter((b) => needsYou(b) || isDue(b, rows('stay_payouts').find((p) => p.id === b.id))).length + rows('stay_complaints').filter((c) => c.status === 'open').length],
   ['store', 'Store', 'store', storePage],

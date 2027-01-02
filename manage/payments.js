@@ -3,7 +3,7 @@
 // of the app; amounts are whole pence or pesewas.
 import { h, button, empty, badge, dialog, confirmBox, form, table, toast, when } from './ui.js';
 
-const PLACES = { booking: 'bookings', fashion: 'fashion_orders', stay: 'stay_bookings' };
+const PLACES = { booking: 'bookings', fashion: 'fashion_orders', stay: 'stay_bookings', market: 'market_orders' };
 export const WAYS = ['Cash', 'Bank transfer', 'MTN MoMo', 'Telecel Cash', 'AirtelTigo Money', 'Card machine'];
 const STATUS = {
   paid: ['Paid', 'complete'], part_refunded: ['Partly given back', 'active'], refunded: ['Given back', 'cancelled'],
@@ -32,6 +32,7 @@ export function parsePrice(text) {
 
 /** Its name on the receipt, as the payment server writes it. */
 const describe = (kind, r) => (kind === 'booking' ? { what: r.service ?? 'Booking', category: r.category ?? '' }
+  : kind === 'market' ? { what: `Market order ${r.ref}`, category: 'Twitch African Market' }
   : kind === 'stay' ? { what: `Stay ${r.ref}`, category: 'TEHCS Stays' }
     : { what: `${fromStore(r) ? 'Store' : 'Fashion'} order ${r.ref}`, category: fromStore(r) ? STORE : 'Fashion & Style' });
 
